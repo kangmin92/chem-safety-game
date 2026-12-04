@@ -359,13 +359,28 @@ def main():
     if mnemonic_data and "error" in mnemonic_data:
         st.error(mnemonic_data["error"])
     elif mnemonic_data:
+        mnemonic_text = str(mnemonic_data.get("mnemonic", "")).strip()
         points = mnemonic_data.get("key_points", [])
-        points_html = "".join(f"<li>{p}</li>" for p in points) if isinstance(points, list) else ""
-        st.success(
-            f"**암기 비법:** {mnemonic_data.get('mnemonic', '')}\n\n"
-            f"**핵심 포인트:**\n<ul>{points_html}</ul>"
-            f"**스스로 점검:** {mnemonic_data.get('recall_check', '')}"
-        )
+        recall_check = str(mnemonic_data.get("recall_check", "")).strip()
+
+        if isinstance(points, list):
+            clean_points = [str(p).strip() for p in points if str(p).strip()]
+        elif isinstance(points, str) and points.strip():
+            clean_points = [points.strip()]
+        else:
+            clean_points = []
+
+        points_md = "\n".join(f"- {p}" for p in clean_points) if clean_points else "- 없음"
+
+        with st.container(border=True):
+            st.markdown("#### 🧠 암기 비법")
+            if mnemonic_text:
+                st.markdown(mnemonic_text)
+            st.markdown("**핵심 포인트**")
+            st.markdown(points_md)
+            if recall_check:
+                st.markdown("**스스로 점검**")
+                st.markdown(recall_check)
 
     # 정답 확인 및 채점 버튼
     if st.button("📖 정답 확인"):
