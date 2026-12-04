@@ -22,41 +22,103 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# 스마트폰 화면 및 터치 편의성 최적화 CSS
+# 스마트폰(갤럭시 S25+) 화면 및 터치 편의성 최적화 CSS
 st.markdown(
     """
     <style>
     .block-container {
         max-width: 560px;
-        padding-top: 1.1rem;
-        padding-bottom: 3rem;
-        padding-left: 1rem;
-        padding-right: 1rem;
+        padding-top: 0.9rem;
+        padding-bottom: 2.8rem;
+        padding-left: 0.9rem;
+        padding-right: 0.9rem;
     }
-    div.stButton > button {
+    /* 모바일에서도 2열 버튼 그룹이 세로로 무너지지 않고 가로로 나란히 유지되도록 설정 */
+    div[data-testid="stHorizontalBlock"] {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        gap: 0.5rem !important;
+        align-items: stretch !important;
+    }
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"],
+    div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
+        flex: 1 1 0% !important;
+        min-width: 0 !important;
+        width: auto !important;
+    }
+    div.stButton > button,
+    div.stFormSubmitButton > button {
         width: 100%;
-        min-height: 3rem;
-        font-size: 1rem;
+        min-height: 46px;
+        padding: 0.5rem 0.65rem;
+        font-size: 0.94rem;
         font-weight: 600;
+        line-height: 1.25;
         border-radius: 12px;
+        border: 1px solid rgba(128, 128, 128, 0.28);
+        word-break: keep-all;
+        transition: transform 0.08s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+    div.stButton > button:active,
+    div.stFormSubmitButton > button:active {
+        transform: scale(0.985);
+    }
+    /* 상단 지표(점수 · 콤보 · 정답률) 모바일 가로 1줄 3열 고정 그리드 */
+    .metric-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        margin: 0.25rem 0 0.85rem 0;
+        width: 100%;
+        box-sizing: border-box;
+    }
+    .metric-card {
+        background: rgba(128, 128, 128, 0.07);
+        border: 1px solid rgba(128, 128, 128, 0.2);
+        border-radius: 14px;
+        padding: 0.55rem 0.45rem;
+        text-align: center;
+        box-sizing: border-box;
+    }
+    .metric-label {
+        font-size: 0.76rem;
+        font-weight: 600;
+        opacity: 0.72;
+        margin-bottom: 0.15rem;
+        white-space: nowrap;
+    }
+    .metric-value {
+        font-size: 1.22rem;
+        font-weight: 700;
+        line-height: 1.2;
+        white-space: nowrap;
     }
     .card-box {
-        background-color: rgba(128, 128, 128, 0.08);
-        border: 1px solid rgba(128, 128, 128, 0.22);
+        background-color: rgba(128, 128, 128, 0.06);
+        border: 1px solid rgba(128, 128, 128, 0.2);
         border-radius: 16px;
-        padding: 1.15rem;
-        margin: 0.75rem 0 1rem 0;
+        padding: 1.05rem 1.1rem;
+        margin: 0.55rem 0 0.55rem 0;
         line-height: 1.65;
-        font-size: 1.05rem;
+        font-size: 1.02rem;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    }
+    .answer-box {
+        background-color: rgba(16, 185, 129, 0.07);
+        border: 1px solid rgba(16, 185, 129, 0.3);
     }
     .deck-badge {
         display: inline-block;
-        padding: 0.25rem 0.65rem;
+        padding: 0.24rem 0.65rem;
         border-radius: 999px;
-        font-size: 0.85rem;
+        font-size: 0.8rem;
         font-weight: 600;
-        background-color: rgba(37, 99, 235, 0.14);
-        margin-bottom: 0.5rem;
+        background-color: rgba(37, 99, 235, 0.13);
+        margin-bottom: 0.55rem;
+    }
+    .section-divider {
+        margin: 0.35rem 0;
     }
     </style>
     """,
@@ -309,6 +371,21 @@ def save_study_aid_to_db(supabase: Client, card: dict, kind: str, payload: dict)
     return None
 
 
+def delete_study_aid_from_db(supabase: Client, card: dict, kind: str) -> str | None:
+    col_name = f"{kind}_json"
+    cache_key = f"{kind}_cache"
+    st.session_state.setdefault(cache_key, {}).pop(card["id"], None)
+    card[col_name] = None
+
+    try:
+        supabase.table("flashcards").update({col_name: None}).eq("id", card["id"]).execute()
+    except Exception as exc:
+        return f"Supabase `{col_name}` 삭제에 실패했습니다: {exc}"
+
+    load_cards.clear()
+    return None
+
+
 def reset_card_view_state() -> None:
     st.session_state["show_answer"] = False
     st.session_state["hint_level"] = 0
@@ -316,11 +393,13 @@ def reset_card_view_state() -> None:
     st.session_state["hints_source"] = None
     st.session_state["edit_hints_open"] = False
     st.session_state["hints_save_success"] = False
+    st.session_state["hints_delete_success"] = False
     st.session_state["show_mnemonic"] = False
     st.session_state["mnemonic_data"] = None
     st.session_state["mnemonic_source"] = None
     st.session_state["edit_mnemonic_open"] = False
     st.session_state["mnemonic_save_success"] = False
+    st.session_state["mnemonic_delete_success"] = False
     st.session_state["db_save_warning"] = None
 
 
@@ -652,11 +731,13 @@ def main():
     st.session_state.setdefault("hints_source", None)
     st.session_state.setdefault("edit_hints_open", False)
     st.session_state.setdefault("hints_save_success", False)
+    st.session_state.setdefault("hints_delete_success", False)
     st.session_state.setdefault("show_mnemonic", False)
     st.session_state.setdefault("mnemonic_data", None)
     st.session_state.setdefault("mnemonic_source", None)
     st.session_state.setdefault("edit_mnemonic_open", False)
     st.session_state.setdefault("mnemonic_save_success", False)
+    st.session_state.setdefault("mnemonic_delete_success", False)
     st.session_state.setdefault("hints_cache", {})
     st.session_state.setdefault("mnemonic_cache", {})
     st.session_state.setdefault("db_save_warning", None)
@@ -672,16 +753,31 @@ def main():
         st.warning("Supabase `flashcards` 테이블에 문항이 없습니다. CSV 업로드를 먼저 확인해 주세요.")
         return
 
-    # 상단 상태 바 (스마트폰 한 화면에 들어오도록 구성)
-    top_c1, top_c2, top_c3 = st.columns(3)
-    top_c1.metric("점수", f"{st.session_state['score']}점")
-    top_c2.metric("콤보", f"{st.session_state['combo']}🔥")
+    # 상단 지표 가로 1줄 3열 고정 (모바일 갤럭시 S25+ 최적화)
     acc = (
         round((st.session_state["correct_session"] / st.session_state["solved_count"]) * 100)
         if st.session_state["solved_count"] > 0
         else 0
     )
-    top_c3.metric("정답률", f"{acc}%")
+    st.markdown(
+        f"""
+        <div class="metric-grid">
+            <div class="metric-card">
+                <div class="metric-label">점수</div>
+                <div class="metric-value">{st.session_state['score']}점</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">콤보</div>
+                <div class="metric-value">{st.session_state['combo']}🔥</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">정답률</div>
+                <div class="metric-value">{acc}%</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     # 자유로운 덱 다중 선택(미선택 시 전체 덱) 및 출제 모드 선택
     deck_options = sorted({c["deck_name"] for c in all_cards if c.get("deck_name")})
@@ -751,7 +847,7 @@ def main():
     st.markdown(
         f"""
         <div class="card-box">
-            <div class="deck-badge">{card['deck_name']} · 기록 {history_idx + 1}/{len(history)} · 누적 정답 {card.get('correct_count', 0)} / 오답 {card.get('wrong_count', 0)}</div>
+            <div class="deck-badge">{card['deck_name']} · 기록 {history_idx + 1}/{len(history)} · 정답 {card.get('correct_count', 0)} / 오답 {card.get('wrong_count', 0)}</div>
             <div><strong>[문제]</strong><br>{card['question'].replace(chr(10), '<br>')}</div>
         </div>
         """,
@@ -766,46 +862,93 @@ def main():
     if st.session_state.get("db_save_warning"):
         st.warning(st.session_state["db_save_warning"])
 
-    # 3단계 힌트 버튼 및 표시 (DB 저장값 즉시 표시 + 직접 입력/수정 + 새로 생성 지원)
+    # 학습 도우미 2열 가로 그룹: [💡 3단계 힌트 보기] [🧠 암기 비법 보기]
     hint_btn_label = (
-        f"💡 3단계 힌트 보기 (저장됨 · 현재 {st.session_state['hint_level']}/3단계)"
+        f"💡 힌트 💾 ({st.session_state['hint_level']}/3)"
         if saved_hints
-        else f"💡 3단계 힌트 보기 (현재 {st.session_state['hint_level']}/3단계)"
+        else f"💡 힌트 보기 ({st.session_state['hint_level']}/3)"
     )
-    if st.button(hint_btn_label):
-        if st.session_state["hints_data"] is None or "error" in st.session_state["hints_data"]:
-            if saved_hints is not None:
-                st.session_state["hints_data"] = saved_hints
-                st.session_state["hints_source"] = "saved"
-            else:
-                with st.spinner("3단계 힌트를 생성하는 중..."):
-                    result = call_gemini_study_aid(
-                        "hints", card["question"], card["answer"], card["deck_name"]
-                    )
-                st.session_state["hints_data"] = result
-                if "error" not in result:
-                    st.session_state["hints_source"] = "generated"
-                    st.session_state["db_save_warning"] = save_study_aid_to_db(
-                        supabase, card, "hints", result
-                    )
-        if (
-            st.session_state["hints_data"]
-            and "error" not in st.session_state["hints_data"]
-            and st.session_state["hint_level"] < 3
-        ):
-            st.session_state["hint_level"] += 1
-        st.rerun()
+    mnemonic_btn_label = "🧠 암기 비법 💾" if saved_mnemonic else "🧠 암기 비법"
 
-    if st.button(
-        "✏️ 힌트 직접 입력 / 수정 닫기" if st.session_state["edit_hints_open"] else "✏️ 힌트 직접 입력 / 수정",
-        key=f"toggle_edit_hints_{card['id']}",
-    ):
-        st.session_state["edit_hints_open"] = not st.session_state["edit_hints_open"]
-        st.rerun()
+    col_h, col_m = st.columns(2)
+    with col_h:
+        if st.button(hint_btn_label, key=f"btn_hint_{card['id']}"):
+            if st.session_state["hints_data"] is None or "error" in st.session_state["hints_data"]:
+                if saved_hints is not None:
+                    st.session_state["hints_data"] = saved_hints
+                    st.session_state["hints_source"] = "saved"
+                else:
+                    with st.spinner("3단계 힌트를 생성하는 중..."):
+                        result = call_gemini_study_aid(
+                            "hints", card["question"], card["answer"], card["deck_name"]
+                        )
+                    st.session_state["hints_data"] = result
+                    if "error" not in result:
+                        st.session_state["hints_source"] = "generated"
+                        st.session_state["db_save_warning"] = save_study_aid_to_db(
+                            supabase, card, "hints", result
+                        )
+            if (
+                st.session_state["hints_data"]
+                and "error" not in st.session_state["hints_data"]
+                and st.session_state["hint_level"] < 3
+            ):
+                st.session_state["hint_level"] += 1
+            st.rerun()
+
+    with col_m:
+        if st.button(mnemonic_btn_label, key=f"btn_mnemonic_{card['id']}"):
+            if (
+                st.session_state["show_mnemonic"]
+                and st.session_state["mnemonic_data"]
+                and "error" not in st.session_state["mnemonic_data"]
+            ):
+                st.session_state["show_mnemonic"] = False
+            else:
+                if saved_mnemonic is not None:
+                    st.session_state["mnemonic_data"] = saved_mnemonic
+                    st.session_state["mnemonic_source"] = "saved"
+                else:
+                    with st.spinner("암기 비법을 정리하는 중..."):
+                        result = call_gemini_study_aid(
+                            "mnemonic", card["question"], card["answer"], card["deck_name"]
+                        )
+                    st.session_state["mnemonic_data"] = result
+                    if "error" not in result:
+                        st.session_state["mnemonic_source"] = "generated"
+                        st.session_state["db_save_warning"] = save_study_aid_to_db(
+                            supabase, card, "mnemonic", result
+                        )
+                st.session_state["show_mnemonic"] = True
+            st.rerun()
+
+    # 직접 입력 / 수정 2열 가로 그룹
+    col_eh, col_em = st.columns(2)
+    with col_eh:
+        if st.button(
+            "✖️ 힌트 입력 닫기" if st.session_state["edit_hints_open"] else "✏️ 힌트 입력/수정",
+            key=f"toggle_edit_hints_{card['id']}",
+        ):
+            st.session_state["edit_hints_open"] = not st.session_state["edit_hints_open"]
+            st.rerun()
+    with col_em:
+        if st.button(
+            "✖️ 비법 입력 닫기" if st.session_state["edit_mnemonic_open"] else "✏️ 비법 입력/수정",
+            key=f"toggle_edit_mnemonic_{card['id']}",
+        ):
+            st.session_state["edit_mnemonic_open"] = not st.session_state["edit_mnemonic_open"]
+            st.rerun()
 
     if st.session_state.pop("hints_save_success", False):
         st.success("✅ 저장되었습니다")
+    if st.session_state.pop("hints_delete_success", False):
+        st.info("🗑️ 저장된 힌트를 삭제했습니다. 힌트 보기를 다시 누르면 새로 생성합니다.")
+    if st.session_state.pop("mnemonic_save_success", False):
+        st.success("✅ 저장되었습니다")
+    if st.session_state.pop("mnemonic_delete_success", False):
+        st.info("🗑️ 저장된 암기 비법을 삭제했습니다. 암기 비법을 다시 누르면 새로 생성합니다.")
 
+    # 3단계 힌트 직접 입력 / 수정 폼
     if st.session_state["edit_hints_open"]:
         prefill_hints = (
             hints_data
@@ -859,6 +1002,7 @@ def main():
                     st.session_state["db_save_warning"] = save_err
                 st.rerun()
 
+    # 3단계 힌트 표시 (단계별 개별 듣기 + 새로 생성 / 저장 삭제)
     if hints_data and "error" in hints_data:
         st.error(hints_data["error"])
     elif hints_data and st.session_state["hint_level"] >= 1:
@@ -873,69 +1017,43 @@ def main():
             hint_val = str(hints_data.get(f"hint{lvl}", "")).strip()
             if hint_val:
                 st.info(f"**힌트 {lvl}단계:** {hint_val}")
-
-        opened_hints_tts = build_hints_tts_text(hints_data, max_level=st.session_state["hint_level"])
-        if opened_hints_tts:
-            render_tts_button(
-                label="🔊 힌트 듣기",
-                text=opened_hints_tts,
-                control_id=f"hints-{card['id']}-{st.session_state['hint_level']}",
-            )
-
-        if st.button("🔄 힌트 새로 생성", key=f"regen_hints_{card['id']}"):
-            with st.spinner("3단계 힌트를 새로 생성하는 중..."):
-                new_hints = call_gemini_study_aid(
-                    "hints", card["question"], card["answer"], card["deck_name"]
+                render_tts_button(
+                    label=f"🔊 {lvl}단계 듣기",
+                    text=f"힌트 {lvl}단계. {clean_text_for_tts(hint_val)}",
+                    control_id=f"hint-{card['id']}-{lvl}",
                 )
-            st.session_state["hints_data"] = new_hints
-            if "error" not in new_hints:
-                st.session_state["hints_source"] = "generated"
-                st.session_state["db_save_warning"] = save_study_aid_to_db(
-                    supabase, card, "hints", new_hints
-                )
-                if st.session_state["hint_level"] < 1:
-                    st.session_state["hint_level"] = 1
-            st.rerun()
 
-    # 암기 비법 버튼 및 표시 (DB 저장값 즉시 표시 + 직접 입력/수정 + 새로 생성 지원)
-    mnemonic_btn_label = "🧠 암기 비법 보기 (저장됨)" if saved_mnemonic else "🧠 암기 비법 보기"
-    if st.button(mnemonic_btn_label):
-        if (
-            st.session_state["show_mnemonic"]
-            and st.session_state["mnemonic_data"]
-            and "error" not in st.session_state["mnemonic_data"]
-        ):
-            st.session_state["show_mnemonic"] = False
-        else:
-            if saved_mnemonic is not None:
-                st.session_state["mnemonic_data"] = saved_mnemonic
-                st.session_state["mnemonic_source"] = "saved"
-            else:
-                with st.spinner("암기 비법을 정리하는 중..."):
-                    result = call_gemini_study_aid(
-                        "mnemonic", card["question"], card["answer"], card["deck_name"]
+        col_rh, col_dh = st.columns(2)
+        with col_rh:
+            if st.button("🔄 힌트 새로 생성", key=f"regen_hints_{card['id']}"):
+                with st.spinner("3단계 힌트를 새로 생성하는 중..."):
+                    new_hints = call_gemini_study_aid(
+                        "hints", card["question"], card["answer"], card["deck_name"]
                     )
-                st.session_state["mnemonic_data"] = result
-                if "error" not in result:
-                    st.session_state["mnemonic_source"] = "generated"
+                st.session_state["hints_data"] = new_hints
+                if "error" not in new_hints:
+                    st.session_state["hints_source"] = "generated"
                     st.session_state["db_save_warning"] = save_study_aid_to_db(
-                        supabase, card, "mnemonic", result
+                        supabase, card, "hints", new_hints
                     )
-            st.session_state["show_mnemonic"] = True
-        st.rerun()
+                    if st.session_state["hint_level"] < 1:
+                        st.session_state["hint_level"] = 1
+                st.rerun()
+        with col_dh:
+            if st.button("🗑️ 저장 삭제", key=f"del_hints_{card['id']}"):
+                del_err = delete_study_aid_from_db(supabase, card, "hints")
+                st.session_state["hints_data"] = None
+                st.session_state["hints_source"] = None
+                st.session_state["hint_level"] = 0
+                st.session_state["edit_hints_open"] = False
+                if del_err is None:
+                    st.session_state["hints_delete_success"] = True
+                    st.session_state["db_save_warning"] = None
+                else:
+                    st.session_state["db_save_warning"] = del_err
+                st.rerun()
 
-    if st.button(
-        "✏️ 암기 비법 직접 입력 / 수정 닫기"
-        if st.session_state["edit_mnemonic_open"]
-        else "✏️ 암기 비법 직접 입력 / 수정",
-        key=f"toggle_edit_mnemonic_{card['id']}",
-    ):
-        st.session_state["edit_mnemonic_open"] = not st.session_state["edit_mnemonic_open"]
-        st.rerun()
-
-    if st.session_state.pop("mnemonic_save_success", False):
-        st.success("✅ 저장되었습니다")
-
+    # 암기 비법 직접 입력 / 수정 폼
     if st.session_state["edit_mnemonic_open"]:
         prefill_mnemonic = (
             mnemonic_data
@@ -999,6 +1117,7 @@ def main():
                     st.session_state["db_save_warning"] = save_err
                 st.rerun()
 
+    # 암기 비법 표시 (개별 듣기 + 새로 생성 / 저장 삭제)
     if st.session_state["show_mnemonic"] and mnemonic_data:
         if "error" in mnemonic_data:
             st.error(mnemonic_data["error"])
@@ -1037,29 +1156,44 @@ def main():
                     text=mnemonic_all_tts,
                     control_id=f"mnemonic-{card['id']}",
                 )
-            if st.button("🔄 암기 비법 새로 생성", key=f"regen_mnemonic_{card['id']}"):
-                with st.spinner("암기 비법을 새로 생성하는 중..."):
-                    new_mnemonic = call_gemini_study_aid(
-                        "mnemonic", card["question"], card["answer"], card["deck_name"]
-                    )
-                st.session_state["mnemonic_data"] = new_mnemonic
-                if "error" not in new_mnemonic:
-                    st.session_state["mnemonic_source"] = "generated"
-                    st.session_state["db_save_warning"] = save_study_aid_to_db(
-                        supabase, card, "mnemonic", new_mnemonic
-                    )
-                st.session_state["show_mnemonic"] = True
-                st.rerun()
+            col_rm, col_dm = st.columns(2)
+            with col_rm:
+                if st.button("🔄 비법 새로 생성", key=f"regen_mnemonic_{card['id']}"):
+                    with st.spinner("암기 비법을 새로 생성하는 중..."):
+                        new_mnemonic = call_gemini_study_aid(
+                            "mnemonic", card["question"], card["answer"], card["deck_name"]
+                        )
+                    st.session_state["mnemonic_data"] = new_mnemonic
+                    if "error" not in new_mnemonic:
+                        st.session_state["mnemonic_source"] = "generated"
+                        st.session_state["db_save_warning"] = save_study_aid_to_db(
+                            supabase, card, "mnemonic", new_mnemonic
+                        )
+                    st.session_state["show_mnemonic"] = True
+                    st.rerun()
+            with col_dm:
+                if st.button("🗑️ 저장 삭제", key=f"del_mnemonic_{card['id']}"):
+                    del_err = delete_study_aid_from_db(supabase, card, "mnemonic")
+                    st.session_state["mnemonic_data"] = None
+                    st.session_state["mnemonic_source"] = None
+                    st.session_state["show_mnemonic"] = False
+                    st.session_state["edit_mnemonic_open"] = False
+                    if del_err is None:
+                        st.session_state["mnemonic_delete_success"] = True
+                        st.session_state["db_save_warning"] = None
+                    else:
+                        st.session_state["db_save_warning"] = del_err
+                    st.rerun()
 
-    # 정답 확인 및 채점 버튼
-    if st.button("📖 정답 확인"):
+    # 정답 확인 버튼 (전체 너비 강조)
+    if st.button("🙈 정답 숨기기" if st.session_state["show_answer"] else "📖 정답 확인"):
         st.session_state["show_answer"] = not st.session_state["show_answer"]
         st.rerun()
 
     if st.session_state["show_answer"]:
         st.markdown(
             f"""
-            <div class="card-box">
+            <div class="card-box answer-box">
                 <div><strong>[정답]</strong><br>{card['answer'].replace(chr(10), '<br>')}</div>
             </div>
             """,
@@ -1071,6 +1205,7 @@ def main():
             control_id=f"answer-{card['id']}",
         )
 
+    # 채점 2열 가로 그룹: [✅ 맞았어요] [❌ 틀렸어요]
     col_ok, col_no = st.columns(2)
     with col_ok:
         if st.button("✅ 맞았어요"):
@@ -1097,7 +1232,7 @@ def main():
             advance_to_next_card(filtered_cards, pick_mode, card["id"])
             st.rerun()
 
-    # 이전 문제 / 다음 문제 이동 버튼
+    # 이동 2열 가로 그룹: [⬅️ 이전 문제] [➡️ 다음 문제]
     col_prev, col_next = st.columns(2)
     with col_prev:
         if st.button("⬅️ 이전 문제", disabled=(history_idx <= 0)):
