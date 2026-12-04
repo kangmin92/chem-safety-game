@@ -1,8 +1,11 @@
+import html
 import json
 import os
+import re
 import time
 from datetime import datetime, timezone
 import streamlit as st
+import streamlit.components.v1 as components
 from supabase import Client, create_client
 
 try:
@@ -254,6 +257,339 @@ def update_card_result(supabase: Client, card: dict, is_correct: bool) -> None:
     load_cards.clear()
 
 
+def clean_text_for_tts(text: str) -> str:
+    if not text:
+        return ""
+    cleaned = str(text)
+    # 줄바꿈/블록 HTML 태그를 줄바꿈으로 치환 후 나머지 HTML 태그 제거
+    cleaned = re.sub(r"<br\s*/?>", "\n", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"</?(div|p|li|ul|ol|tr|td|th|h[1-6])\b[^>]*>", "\n", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"<[^>]+>", "", cleaned)
+    cleaned = html.unescape(cleaned).replace("\xa0", " ")
+    # 마크다운 링크 [텍스트](URL) -> 텍스트
+    cleaned = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", cleaned)
+    # 음성으로 읽히면 어색한 마크다운·장식 기호 제거 (*, #, -, _, ~, `, >, | 등)
+    cleaned = re.sub(r"[#*_~`>|•·▪▫▶▷◆◇■□○●※\[\]{}]", " ", cleaned)
+    cleaned = re.sub(r"-+", " ", cleaned)
+    # 줄 단위로 정리해 항목 간 자연스러운 쉼표/마침표 호흡 부여
+    lines = [re.sub(r"\s+", " ", line).strip() for line in cleaned.splitlines()]
+    lines = [line for line in lines if line]
+    joined = ". ".join(lines)
+    joined = re.sub(r"([.!?])\s*\.", r"\1", joined)
+    return re.sub(r"\s+", " ", joined).strip()
+
+
+def build_hints_tts_text(hints_data: dict | None, max_level: int | None = None) -> str:
+    if not hints_data or "error" in hints_data:
+        return ""
+    limit = 3 if max_level is None else min(3, max(0, int(max_level)))
+    parts = []
+    for lvl in range(1, limit + 1):
+        val = clean_text_for_tts(hints_data.get(f"hint{lvl}", ""))
+        if val:
+            parts.append(f"힌트 {lvl}단계. {val}")
+    return ". ".join(parts)
+
+
+def build_mnemonic_tts_text(mnemonic_data: dict | None) -> str:
+    if not mnemonic_data or "error" in mnemonic_data:
+        return ""
+    parts = []
+    mnemonic_text = clean_text_for_tts(mnemonic_data.get("mnemonic", ""))
+    if mnemonic_text:
+        parts.append(f"암기 비법. {mnemonic_text}")
+
+    points = mnemonic_data.get("key_points", [])
+    if isinstance(points, list):
+        clean_points = [clean_text_for_tts(p) for p in points if clean_text_for_tts(p)]
+    elif isinstance(points, str):
+        p_clean = clean_text_for_tts(points)
+        clean_points = [p_clean] if p_clean else []
+    else:
+        clean_points = []
+    if clean_points:
+        parts.append("핵심 포인트. " + ". ".join(clean_points))
+
+    recall_check = clean_text_for_tts(mnemonic_data.get("recall_check", ""))
+    if recall_check:
+        parts.append(f"스스로 점검. {recall_check}")
+
+    return ". ".join(parts)
+
+
+def render_tts_controls(buttons: list[dict], control_id: str) -> None:
+    if not buttons:
+        return
+
+    buttons_html_parts = []
+    for idx, btn in enumerate(buttons):
+        variant = btn.get("variant", "default")
+        cls = f"tts-btn tts-btn-{variant}"
+        label = html.escape(btn.get("label", "🔊 듣기"))
+        buttons_html_parts.append(
+            f'<button type="button" class="{cls}" data-idx="{idx}">{label}</button>'
+        )
+
+    buttons_json = json.dumps(buttons, ensure_ascii=False).replace("</", "<\\/")
+    height = len(buttons) * 52 + max(0, len(buttons) - 1) * 10 + 12
+
+    component_html = f"""
+    <!DOCTYPE html>
+    <html lang="ko">
+    <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+      <style>
+        html, body {{
+          margin: 0;
+          padding: 0;
+          background: transparent;
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+        }}
+        .tts-stack {{
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          padding: 4px 0;
+          width: 100%;
+          box-sizing: border-box;
+        }}
+        .tts-btn {{
+          width: 100%;
+          min-height: 52px;
+          padding: 12px 16px;
+          font-size: 16px;
+          font-weight: 600;
+          line-height: 1.25;
+          border-radius: 12px;
+          border: 1px solid rgba(128, 128, 128, 0.35);
+          background-color: #ffffff;
+          color: #1f2937;
+          cursor: pointer;
+          box-sizing: border-box;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          -webkit-tap-highlight-color: transparent;
+          touch-action: manipulation;
+          transition: transform 0.08s ease, background-color 0.12s ease;
+        }}
+        .tts-btn:active {{
+          transform: scale(0.985);
+        }}
+        .tts-btn-primary {{
+          background-color: #eff6ff;
+          border-color: rgba(37, 99, 235, 0.45);
+          color: #1d4ed8;
+        }}
+        .tts-btn-stop {{
+          background-color: #fef2f2;
+          border-color: rgba(220, 38, 38, 0.4);
+          color: #b91c1c;
+        }}
+        @media (prefers-color-scheme: dark) {{
+          .tts-btn {{
+            background-color: #1f2937;
+            border-color: rgba(156, 163, 175, 0.35);
+            color: #f9fafb;
+          }}
+          .tts-btn-primary {{
+            background-color: rgba(37, 99, 235, 0.22);
+            border-color: rgba(96, 165, 250, 0.55);
+            color: #bfdbfe;
+          }}
+          .tts-btn-stop {{
+            background-color: rgba(220, 38, 38, 0.22);
+            border-color: rgba(248, 113, 113, 0.5);
+            color: #fecaca;
+          }}
+        }}
+      </style>
+    </head>
+    <body>
+      <div class="tts-stack" id="tts-{html.escape(control_id)}">
+        {"".join(buttons_html_parts)}
+      </div>
+      <script>
+        (function() {{
+          const BUTTONS = {buttons_json};
+
+          function getHost() {{
+            try {{
+              void window.parent.__chemTtsState;
+              return window.parent;
+            }} catch (e) {{
+              return window;
+            }}
+          }}
+
+          function getSynth() {{
+            const host = getHost();
+            try {{
+              if (host && host.speechSynthesis) return host.speechSynthesis;
+            }} catch (e) {{}}
+            return window.speechSynthesis || null;
+          }}
+
+          function getUtteranceCtor() {{
+            const host = getHost();
+            try {{
+              if (host && host.SpeechSynthesisUtterance) return host.SpeechSynthesisUtterance;
+            }} catch (e) {{}}
+            return window.SpeechSynthesisUtterance;
+          }}
+
+          function getState() {{
+            const host = getHost();
+            if (!host.__chemTtsState) {{
+              host.__chemTtsState = {{ token: 0, timerId: null, utterances: [] }};
+            }}
+            return host.__chemTtsState;
+          }}
+
+          function stopSpeech() {{
+            const state = getState();
+            state.token += 1;
+            if (state.timerId !== null) {{
+              clearTimeout(state.timerId);
+              state.timerId = null;
+            }}
+            state.utterances = [];
+            try {{
+              const host = getHost();
+              if (host && host.speechSynthesis) host.speechSynthesis.cancel();
+            }} catch (e) {{}}
+            try {{
+              if (window.speechSynthesis) window.speechSynthesis.cancel();
+            }} catch (e) {{}}
+            return state.token;
+          }}
+
+          function splitIntoChunks(text, maxLen) {{
+            const cleaned = (text || "").trim();
+            if (!cleaned) return [];
+            if (cleaned.length <= maxLen) return [cleaned];
+            const sentences = cleaned.split(/(?<=[.!?])\\s+/);
+            const chunks = [];
+            let buf = "";
+            for (const s of sentences) {{
+              if (!s) continue;
+              if (buf && (buf.length + 1 + s.length) > maxLen) {{
+                chunks.push(buf);
+                buf = s;
+              }} else {{
+                buf = buf ? (buf + " " + s) : s;
+              }}
+            }}
+            if (buf) chunks.push(buf);
+            return chunks;
+          }}
+
+          function pickKoreanVoice(synth) {{
+            try {{
+              const voices = synth.getVoices ? synth.getVoices() : [];
+              return (
+                voices.find(v => v.lang && v.lang.toLowerCase() === "ko-kr") ||
+                voices.find(v => v.lang && v.lang.toLowerCase().startsWith("ko")) ||
+                null
+              );
+            }} catch (e) {{
+              return null;
+            }}
+          }}
+
+          function speakSegments(segments) {{
+            const synth = getSynth();
+            const UtterCtor = getUtteranceCtor();
+            if (!synth || !UtterCtor) {{
+              alert("이 브라우저에서는 음성 읽기(TTS)를 지원하지 않습니다.");
+              return;
+            }}
+
+            const myToken = stopSpeech();
+            const state = getState();
+            const queue = [];
+
+            for (const seg of (segments || [])) {{
+              const chunks = splitIntoChunks(seg.text || "", 180);
+              chunks.forEach((chunk, idx) => {{
+                queue.push({{
+                  text: chunk,
+                  pauseAfter: idx === chunks.length - 1 ? (seg.pause_after_ms || 0) : 0,
+                }});
+              }});
+            }}
+
+            if (queue.length === 0) return;
+
+            const voice = pickKoreanVoice(synth);
+
+            function playIndex(idx) {{
+              if (state.token !== myToken || idx >= queue.length) return;
+              const item = queue[idx];
+              const utter = new UtterCtor(item.text);
+              utter.lang = "ko-KR";
+              utter.rate = 1.0;
+              utter.pitch = 1.0;
+              if (voice) utter.voice = voice;
+
+              // 모바일 크롬에서 재생 중 GC로 onend가 유실되는 현상 방지
+              state.utterances.push(utter);
+
+              const nextStep = () => {{
+                if (state.token !== myToken) return;
+                if (idx + 1 >= queue.length) return;
+                if (item.pauseAfter > 0) {{
+                  state.timerId = setTimeout(() => {{
+                    state.timerId = null;
+                    playIndex(idx + 1);
+                  }}, item.pauseAfter);
+                }} else {{
+                  playIndex(idx + 1);
+                }}
+              }};
+
+              utter.onend = nextStep;
+              utter.onerror = (ev) => {{
+                if (ev && (ev.error === "canceled" || ev.error === "interrupted")) return;
+                nextStep();
+              }};
+
+              synth.speak(utter);
+            }}
+
+            playIndex(0);
+          }}
+
+          // 모바일 브라우저 음성 목록 사전 로드
+          try {{
+            const s = getSynth();
+            if (s && s.getVoices) s.getVoices();
+          }} catch (e) {{}}
+
+          const root = document.getElementById("tts-{html.escape(control_id)}");
+          if (root) {{
+            root.querySelectorAll("button[data-idx]").forEach((el) => {{
+              el.addEventListener("click", () => {{
+                const cfg = BUTTONS[Number(el.getAttribute("data-idx"))];
+                if (!cfg) return;
+                if (cfg.action === "stop") {{
+                  stopSpeech();
+                }} else {{
+                  speakSegments(cfg.segments || []);
+                }}
+              }});
+            }});
+          }}
+        }})();
+      </script>
+    </body>
+    </html>
+    """
+    components.html(component_html, height=height, scrolling=False)
+
+
 def main():
     if not check_owner_login():
         return
@@ -316,6 +652,13 @@ def main():
         st.session_state["mnemonic_data"] = None
 
     card = st.session_state["current_card"]
+    hints_data = st.session_state.get("hints_data")
+    mnemonic_data = st.session_state.get("mnemonic_data")
+
+    question_tts = clean_text_for_tts(card["question"])
+    answer_tts = clean_text_for_tts(card["answer"])
+    hints_all_tts = build_hints_tts_text(hints_data, max_level=None)
+    mnemonic_all_tts = build_mnemonic_tts_text(mnemonic_data)
 
     # 문제 카드 출력
     st.markdown(
@@ -326,6 +669,37 @@ def main():
         </div>
         """,
         unsafe_allow_html=True,
+    )
+
+    # 문제 듣기 + 전체 순서대로 듣기 + 읽기 정지 버튼 (모바일 세로 배치)
+    full_sequence = [{"text": f"문제. {question_tts}", "pause_after_ms": 3000}]
+    if hints_all_tts:
+        full_sequence.append({"text": hints_all_tts, "pause_after_ms": 800})
+    if mnemonic_all_tts:
+        full_sequence.append({"text": mnemonic_all_tts, "pause_after_ms": 800})
+    full_sequence.append({"text": f"정답. {answer_tts}", "pause_after_ms": 0})
+
+    render_tts_controls(
+        [
+            {
+                "label": "🔊 문제 듣기",
+                "action": "speak",
+                "variant": "default",
+                "segments": [{"text": f"문제. {question_tts}", "pause_after_ms": 0}],
+            },
+            {
+                "label": "🎧 전체 순서대로 듣기",
+                "action": "speak",
+                "variant": "primary",
+                "segments": full_sequence,
+            },
+            {
+                "label": "⏹️ 읽기 정지",
+                "action": "stop",
+                "variant": "stop",
+            },
+        ],
+        control_id=f"question-{card['id']}",
     )
 
     # 3단계 힌트 버튼 및 표시
@@ -339,12 +713,24 @@ def main():
             st.session_state["hint_level"] += 1
         st.rerun()
 
-    hints_data = st.session_state.get("hints_data")
     if hints_data and "error" in hints_data:
         st.error(hints_data["error"])
     elif hints_data and st.session_state["hint_level"] >= 1:
         for lvl in range(1, st.session_state["hint_level"] + 1):
             st.info(f"**힌트 {lvl}단계:** {hints_data.get(f'hint{lvl}', '')}")
+        opened_hints_tts = build_hints_tts_text(hints_data, max_level=st.session_state["hint_level"])
+        if opened_hints_tts:
+            render_tts_controls(
+                [
+                    {
+                        "label": f"🔊 힌트 듣기 (1~{st.session_state['hint_level']}단계)",
+                        "action": "speak",
+                        "variant": "default",
+                        "segments": [{"text": opened_hints_tts, "pause_after_ms": 0}],
+                    }
+                ],
+                control_id=f"hints-{card['id']}-{st.session_state['hint_level']}",
+            )
 
     # 암기 비법 버튼 및 표시
     if st.button("🧠 암기 비법 보기"):
@@ -355,7 +741,6 @@ def main():
                 )
         st.rerun()
 
-    mnemonic_data = st.session_state.get("mnemonic_data")
     if mnemonic_data and "error" in mnemonic_data:
         st.error(mnemonic_data["error"])
     elif mnemonic_data:
@@ -381,6 +766,18 @@ def main():
             if recall_check:
                 st.markdown("**스스로 점검**")
                 st.markdown(recall_check)
+            if mnemonic_all_tts:
+                render_tts_controls(
+                    [
+                        {
+                            "label": "🔊 암기 비법 듣기",
+                            "action": "speak",
+                            "variant": "default",
+                            "segments": [{"text": mnemonic_all_tts, "pause_after_ms": 0}],
+                        }
+                    ],
+                    control_id=f"mnemonic-{card['id']}",
+                )
 
     # 정답 확인 및 채점 버튼
     if st.button("📖 정답 확인"):
@@ -395,6 +792,17 @@ def main():
             </div>
             """,
             unsafe_allow_html=True,
+        )
+        render_tts_controls(
+            [
+                {
+                    "label": "🔊 정답 듣기",
+                    "action": "speak",
+                    "variant": "default",
+                    "segments": [{"text": f"정답. {answer_tts}", "pause_after_ms": 0}],
+                }
+            ],
+            control_id=f"answer-{card['id']}",
         )
 
     col_ok, col_no = st.columns(2)
