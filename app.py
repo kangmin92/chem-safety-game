@@ -317,21 +317,14 @@ def build_mnemonic_tts_text(mnemonic_data: dict | None) -> str:
     return ". ".join(parts)
 
 
-def render_tts_controls(buttons: list[dict], control_id: str) -> None:
-    if not buttons:
+def render_tts_button(label: str, text: str, control_id: str) -> None:
+    cleaned = clean_text_for_tts(text)
+    if not cleaned:
         return
 
-    buttons_html_parts = []
-    for idx, btn in enumerate(buttons):
-        variant = btn.get("variant", "default")
-        cls = f"tts-btn tts-btn-{variant}"
-        label = html.escape(btn.get("label", "🔊 듣기"))
-        buttons_html_parts.append(
-            f'<button type="button" class="{cls}" data-idx="{idx}">{label}</button>'
-        )
-
-    buttons_json = json.dumps(buttons, ensure_ascii=False).replace("</", "<\\/")
-    height = len(buttons) * 52 + max(0, len(buttons) - 1) * 10 + 12
+    safe_label = html.escape(label)
+    safe_id = html.escape(control_id)
+    text_json = json.dumps(cleaned, ensure_ascii=False).replace("</", "<\\/")
 
     component_html = f"""
     <!DOCTYPE html>
@@ -346,21 +339,21 @@ def render_tts_controls(buttons: list[dict], control_id: str) -> None:
           background: transparent;
           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
         }}
-        .tts-stack {{
+        .tts-row {{
           display: flex;
-          flex-direction: column;
-          gap: 10px;
+          flex-direction: row;
+          align-items: stretch;
+          gap: 8px;
           padding: 4px 0;
           width: 100%;
           box-sizing: border-box;
         }}
         .tts-btn {{
-          width: 100%;
-          min-height: 52px;
-          padding: 12px 16px;
-          font-size: 16px;
+          min-height: 48px;
+          padding: 10px 14px;
+          font-size: 15px;
           font-weight: 600;
-          line-height: 1.25;
+          line-height: 1.2;
           border-radius: 12px;
           border: 1px solid rgba(128, 128, 128, 0.35);
           background-color: #ffffff;
@@ -371,30 +364,31 @@ def render_tts_controls(buttons: list[dict], control_id: str) -> None:
           align-items: center;
           justify-content: center;
           gap: 6px;
+          white-space: nowrap;
           -webkit-tap-highlight-color: transparent;
           touch-action: manipulation;
           transition: transform 0.08s ease, background-color 0.12s ease;
         }}
         .tts-btn:active {{
-          transform: scale(0.985);
+          transform: scale(0.98);
         }}
-        .tts-btn-primary {{
+        .tts-btn-play {{
+          flex: 1 1 auto;
+          min-width: 0;
           background-color: #eff6ff;
-          border-color: rgba(37, 99, 235, 0.45);
+          border-color: rgba(37, 99, 235, 0.42);
           color: #1d4ed8;
         }}
         .tts-btn-stop {{
+          flex: 0 0 auto;
+          min-width: 88px;
+          padding: 10px 12px;
           background-color: #fef2f2;
-          border-color: rgba(220, 38, 38, 0.4);
+          border-color: rgba(220, 38, 38, 0.38);
           color: #b91c1c;
         }}
         @media (prefers-color-scheme: dark) {{
-          .tts-btn {{
-            background-color: #1f2937;
-            border-color: rgba(156, 163, 175, 0.35);
-            color: #f9fafb;
-          }}
-          .tts-btn-primary {{
+          .tts-btn-play {{
             background-color: rgba(37, 99, 235, 0.22);
             border-color: rgba(96, 165, 250, 0.55);
             color: #bfdbfe;
@@ -408,12 +402,13 @@ def render_tts_controls(buttons: list[dict], control_id: str) -> None:
       </style>
     </head>
     <body>
-      <div class="tts-stack" id="tts-{html.escape(control_id)}">
-        {"".join(buttons_html_parts)}
+      <div class="tts-row" id="tts-{safe_id}">
+        <button type="button" class="tts-btn tts-btn-play" data-action="play">{safe_label}</button>
+        <button type="button" class="tts-btn tts-btn-stop" data-action="stop">⏹️ 정지</button>
       </div>
       <script>
         (function() {{
-          const BUTTONS = {buttons_json};
+          const TEXT = {text_json};
 
           function getHost() {{
             try {{
@@ -443,7 +438,7 @@ def render_tts_controls(buttons: list[dict], control_id: str) -> None:
           function getState() {{
             const host = getHost();
             if (!host.__chemTtsState) {{
-              host.__chemTtsState = {{ token: 0, timerId: null, utterances: [] }};
+              host.__chemTtsState = {{ token: 0, utterances: [] }};
             }}
             return host.__chemTtsState;
           }}
@@ -451,10 +446,6 @@ def render_tts_controls(buttons: list[dict], control_id: str) -> None:
           function stopSpeech() {{
             const state = getState();
             state.token += 1;
-            if (state.timerId !== null) {{
-              clearTimeout(state.timerId);
-              state.timerId = null;
-            }}
             state.utterances = [];
             try {{
               const host = getHost();
@@ -499,7 +490,7 @@ def render_tts_controls(buttons: list[dict], control_id: str) -> None:
             }}
           }}
 
-          function speakSegments(segments) {{
+          function speakText(text) {{
             const synth = getSynth();
             const UtterCtor = getUtteranceCtor();
             if (!synth || !UtterCtor) {{
@@ -509,45 +500,24 @@ def render_tts_controls(buttons: list[dict], control_id: str) -> None:
 
             const myToken = stopSpeech();
             const state = getState();
-            const queue = [];
-
-            for (const seg of (segments || [])) {{
-              const chunks = splitIntoChunks(seg.text || "", 180);
-              chunks.forEach((chunk, idx) => {{
-                queue.push({{
-                  text: chunk,
-                  pauseAfter: idx === chunks.length - 1 ? (seg.pause_after_ms || 0) : 0,
-                }});
-              }});
-            }}
-
-            if (queue.length === 0) return;
+            const chunks = splitIntoChunks(text, 180);
+            if (chunks.length === 0) return;
 
             const voice = pickKoreanVoice(synth);
 
             function playIndex(idx) {{
-              if (state.token !== myToken || idx >= queue.length) return;
-              const item = queue[idx];
-              const utter = new UtterCtor(item.text);
+              if (state.token !== myToken || idx >= chunks.length) return;
+              const utter = new UtterCtor(chunks[idx]);
               utter.lang = "ko-KR";
               utter.rate = 1.0;
               utter.pitch = 1.0;
               if (voice) utter.voice = voice;
 
-              // 모바일 크롬에서 재생 중 GC로 onend가 유실되는 현상 방지
               state.utterances.push(utter);
 
               const nextStep = () => {{
                 if (state.token !== myToken) return;
-                if (idx + 1 >= queue.length) return;
-                if (item.pauseAfter > 0) {{
-                  state.timerId = setTimeout(() => {{
-                    state.timerId = null;
-                    playIndex(idx + 1);
-                  }}, item.pauseAfter);
-                }} else {{
-                  playIndex(idx + 1);
-                }}
+                playIndex(idx + 1);
               }};
 
               utter.onend = nextStep;
@@ -562,32 +532,28 @@ def render_tts_controls(buttons: list[dict], control_id: str) -> None:
             playIndex(0);
           }}
 
-          // 모바일 브라우저 음성 목록 사전 로드
           try {{
             const s = getSynth();
             if (s && s.getVoices) s.getVoices();
           }} catch (e) {{}}
 
-          const root = document.getElementById("tts-{html.escape(control_id)}");
+          const root = document.getElementById("tts-{safe_id}");
           if (root) {{
-            root.querySelectorAll("button[data-idx]").forEach((el) => {{
-              el.addEventListener("click", () => {{
-                const cfg = BUTTONS[Number(el.getAttribute("data-idx"))];
-                if (!cfg) return;
-                if (cfg.action === "stop") {{
-                  stopSpeech();
-                }} else {{
-                  speakSegments(cfg.segments || []);
-                }}
-              }});
-            }});
+            const playBtn = root.querySelector('button[data-action="play"]');
+            const stopBtn = root.querySelector('button[data-action="stop"]');
+            if (playBtn) {{
+              playBtn.addEventListener("click", () => speakText(TEXT));
+            }}
+            if (stopBtn) {{
+              stopBtn.addEventListener("click", () => stopSpeech());
+            }}
           }}
         }})();
       </script>
     </body>
     </html>
     """
-    components.html(component_html, height=height, scrolling=False)
+    components.html(component_html, height=58, scrolling=False)
 
 
 def main():
@@ -657,7 +623,6 @@ def main():
 
     question_tts = clean_text_for_tts(card["question"])
     answer_tts = clean_text_for_tts(card["answer"])
-    hints_all_tts = build_hints_tts_text(hints_data, max_level=None)
     mnemonic_all_tts = build_mnemonic_tts_text(mnemonic_data)
 
     # 문제 카드 출력
@@ -670,35 +635,9 @@ def main():
         """,
         unsafe_allow_html=True,
     )
-
-    # 문제 듣기 + 전체 순서대로 듣기 + 읽기 정지 버튼 (모바일 세로 배치)
-    full_sequence = [{"text": f"문제. {question_tts}", "pause_after_ms": 3000}]
-    if hints_all_tts:
-        full_sequence.append({"text": hints_all_tts, "pause_after_ms": 800})
-    if mnemonic_all_tts:
-        full_sequence.append({"text": mnemonic_all_tts, "pause_after_ms": 800})
-    full_sequence.append({"text": f"정답. {answer_tts}", "pause_after_ms": 0})
-
-    render_tts_controls(
-        [
-            {
-                "label": "🔊 문제 듣기",
-                "action": "speak",
-                "variant": "default",
-                "segments": [{"text": f"문제. {question_tts}", "pause_after_ms": 0}],
-            },
-            {
-                "label": "🎧 전체 순서대로 듣기",
-                "action": "speak",
-                "variant": "primary",
-                "segments": full_sequence,
-            },
-            {
-                "label": "⏹️ 읽기 정지",
-                "action": "stop",
-                "variant": "stop",
-            },
-        ],
+    render_tts_button(
+        label="🔊 문제 듣기",
+        text=f"문제. {question_tts}",
         control_id=f"question-{card['id']}",
     )
 
@@ -720,15 +659,9 @@ def main():
             st.info(f"**힌트 {lvl}단계:** {hints_data.get(f'hint{lvl}', '')}")
         opened_hints_tts = build_hints_tts_text(hints_data, max_level=st.session_state["hint_level"])
         if opened_hints_tts:
-            render_tts_controls(
-                [
-                    {
-                        "label": f"🔊 힌트 듣기 (1~{st.session_state['hint_level']}단계)",
-                        "action": "speak",
-                        "variant": "default",
-                        "segments": [{"text": opened_hints_tts, "pause_after_ms": 0}],
-                    }
-                ],
+            render_tts_button(
+                label="🔊 힌트 듣기",
+                text=opened_hints_tts,
                 control_id=f"hints-{card['id']}-{st.session_state['hint_level']}",
             )
 
@@ -766,18 +699,12 @@ def main():
             if recall_check:
                 st.markdown("**스스로 점검**")
                 st.markdown(recall_check)
-            if mnemonic_all_tts:
-                render_tts_controls(
-                    [
-                        {
-                            "label": "🔊 암기 비법 듣기",
-                            "action": "speak",
-                            "variant": "default",
-                            "segments": [{"text": mnemonic_all_tts, "pause_after_ms": 0}],
-                        }
-                    ],
-                    control_id=f"mnemonic-{card['id']}",
-                )
+        if mnemonic_all_tts:
+            render_tts_button(
+                label="🔊 암기 비법 듣기",
+                text=mnemonic_all_tts,
+                control_id=f"mnemonic-{card['id']}",
+            )
 
     # 정답 확인 및 채점 버튼
     if st.button("📖 정답 확인"):
@@ -793,15 +720,9 @@ def main():
             """,
             unsafe_allow_html=True,
         )
-        render_tts_controls(
-            [
-                {
-                    "label": "🔊 정답 듣기",
-                    "action": "speak",
-                    "variant": "default",
-                    "segments": [{"text": f"정답. {answer_tts}", "pause_after_ms": 0}],
-                }
-            ],
+        render_tts_button(
+            label="🔊 정답 듣기",
+            text=f"정답. {answer_tts}",
             control_id=f"answer-{card['id']}",
         )
 
