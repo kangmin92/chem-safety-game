@@ -121,7 +121,10 @@ def get_gemini_model() -> str:
 def load_cards(_supabase: Client) -> list[dict]:
     res = (
         _supabase.table("flashcards")
-        .select("id, deck_name, question, answer, correct_count, wrong_count, last_reviewed_at")
+        .select(
+            "id, deck_name, question, answer, correct_count, wrong_count, "
+            "last_reviewed_at, hints_json, mnemonic_json"
+        )
         .order("id")
         .execute()
     )
@@ -255,6 +258,81 @@ def update_card_result(supabase: Client, card: dict, is_correct: bool) -> None:
     card["wrong_count"] = new_wrong
     card["last_reviewed_at"] = now_iso
     load_cards.clear()
+
+
+def parse_saved_json(raw_value) -> dict | None:
+    if isinstance(raw_value, dict):
+        return raw_value if raw_value and "error" not in raw_value else None
+    if isinstance(raw_value, str) and raw_value.strip():
+        try:
+            parsed = json.loads(raw_value)
+            if isinstance(parsed, dict) and parsed and "error" not in parsed:
+                return parsed
+        except json.JSONDecodeError:
+            return None
+    return None
+
+
+def get_saved_study_aid(card: dict, kind: str) -> dict | None:
+    cache_key = f"{kind}_cache"
+    col_name = f"{kind}_json"
+    cache = st.session_state.setdefault(cache_key, {})
+
+    cached = cache.get(card["id"])
+    if isinstance(cached, dict) and cached and "error" not in cached:
+        return cached
+
+    saved = parse_saved_json(card.get(col_name))
+    if saved is not None:
+        cache[card["id"]] = saved
+        return saved
+    return None
+
+
+def save_study_aid_to_db(supabase: Client, card: dict, kind: str, payload: dict) -> str | None:
+    col_name = f"{kind}_json"
+    cache_key = f"{kind}_cache"
+    st.session_state.setdefault(cache_key, {})[card["id"]] = payload
+    card[col_name] = payload
+
+    try:
+        supabase.table("flashcards").update({col_name: payload}).eq("id", card["id"]).execute()
+    except Exception:
+        try:
+            supabase.table("flashcards").update(
+                {col_name: json.dumps(payload, ensure_ascii=False)}
+            ).eq("id", card["id"]).execute()
+        except Exception as exc:
+            return f"Supabase `{col_name}` 저장에 실패했습니다: {exc}"
+
+    load_cards.clear()
+    return None
+
+
+def reset_card_view_state() -> None:
+    st.session_state["show_answer"] = False
+    st.session_state["hint_level"] = 0
+    st.session_state["hints_data"] = None
+    st.session_state["hints_source"] = None
+    st.session_state["show_mnemonic"] = False
+    st.session_state["mnemonic_data"] = None
+    st.session_state["mnemonic_source"] = None
+    st.session_state["db_save_warning"] = None
+
+
+def advance_to_next_card(filtered_cards: list[dict], pick_mode: str, current_card_id: int | None) -> None:
+    history = st.session_state["card_history"]
+    idx = st.session_state["history_index"]
+
+    if idx < len(history) - 1:
+        st.session_state["history_index"] = idx + 1
+    else:
+        next_card = pick_next_card(filtered_cards, pick_mode, current_card_id)
+        if next_card is not None:
+            history.append(next_card["id"])
+            st.session_state["history_index"] = len(history) - 1
+
+    reset_card_view_state()
 
 
 def clean_text_for_tts(text: str) -> str:
@@ -567,10 +645,17 @@ def main():
     st.session_state.setdefault("show_answer", False)
     st.session_state.setdefault("hint_level", 0)
     st.session_state.setdefault("hints_data", None)
+    st.session_state.setdefault("hints_source", None)
+    st.session_state.setdefault("show_mnemonic", False)
     st.session_state.setdefault("mnemonic_data", None)
-    st.session_state.setdefault("current_card", None)
-    st.session_state.setdefault("selected_deck", "전체 덱")
+    st.session_state.setdefault("mnemonic_source", None)
+    st.session_state.setdefault("hints_cache", {})
+    st.session_state.setdefault("mnemonic_cache", {})
+    st.session_state.setdefault("db_save_warning", None)
+    st.session_state.setdefault("selected_decks", [])
     st.session_state.setdefault("pick_mode", "랜덤 출제")
+    st.session_state.setdefault("card_history", [])
+    st.session_state.setdefault("history_index", 0)
 
     supabase = init_supabase()
     all_cards = load_cards(supabase)
@@ -590,34 +675,63 @@ def main():
     )
     top_c3.metric("정답률", f"{acc}%")
 
-    # 덱 및 출제 모드 선택
-    deck_list = ["전체 덱"] + sorted({c["deck_name"] for c in all_cards if c.get("deck_name")})
-    col_d, col_m = st.columns([1.3, 1])
-    with col_d:
-        selected_deck = st.selectbox("덱 선택", deck_list, index=deck_list.index(st.session_state["selected_deck"]) if st.session_state["selected_deck"] in deck_list else 0)
-    with col_m:
-        modes = ["랜덤 출제", "오답/취약 우선"]
-        pick_mode = st.selectbox("출제 방식", modes, index=modes.index(st.session_state["pick_mode"]))
+    # 자유로운 덱 다중 선택(미선택 시 전체 덱) 및 출제 모드 선택
+    deck_options = sorted({c["deck_name"] for c in all_cards if c.get("deck_name")})
+    valid_prev_decks = [d for d in st.session_state["selected_decks"] if d in deck_options]
+    selected_decks = st.multiselect(
+        "덱 선택 (미선택 시 전체 덱)",
+        options=deck_options,
+        default=valid_prev_decks,
+        placeholder="원하는 덱을 1개 이상 선택하세요 (비우면 전체 덱)",
+    )
+    modes = ["랜덤 출제", "오답/취약 우선"]
+    pick_mode = st.selectbox(
+        "출제 방식",
+        modes,
+        index=modes.index(st.session_state["pick_mode"]) if st.session_state["pick_mode"] in modes else 0,
+    )
 
     filtered_cards = (
-        all_cards if selected_deck == "전체 덱" else [c for c in all_cards if c["deck_name"] == selected_deck]
+        all_cards
+        if not selected_decks
+        else [c for c in all_cards if c.get("deck_name") in selected_decks]
+    )
+    if not filtered_cards:
+        st.warning("선택한 덱에 출제 가능한 문항이 없습니다.")
+        return
+
+    cards_by_id = {c["id"]: c for c in filtered_cards}
+    st.caption(
+        f"출제 범위: {'전체 덱' if not selected_decks else f'{len(selected_decks)}개 덱 선택'} · 총 {len(filtered_cards)}문항"
+    )
+
+    history = st.session_state["card_history"]
+    history_idx = st.session_state["history_index"]
+    current_id = (
+        history[history_idx]
+        if history and 0 <= history_idx < len(history)
+        else None
     )
 
     if (
-        selected_deck != st.session_state["selected_deck"]
+        sorted(selected_decks) != sorted(st.session_state["selected_decks"])
         or pick_mode != st.session_state["pick_mode"]
-        or st.session_state["current_card"] is None
-        or st.session_state["current_card"]["id"] not in {c["id"] for c in filtered_cards}
+        or current_id is None
+        or current_id not in cards_by_id
     ):
-        st.session_state["selected_deck"] = selected_deck
+        st.session_state["selected_decks"] = list(selected_decks)
         st.session_state["pick_mode"] = pick_mode
-        st.session_state["current_card"] = pick_next_card(filtered_cards, pick_mode, None)
-        st.session_state["show_answer"] = False
-        st.session_state["hint_level"] = 0
-        st.session_state["hints_data"] = None
-        st.session_state["mnemonic_data"] = None
+        first_card = pick_next_card(filtered_cards, pick_mode, None)
+        st.session_state["card_history"] = [first_card["id"]] if first_card else []
+        st.session_state["history_index"] = 0
+        reset_card_view_state()
+        history = st.session_state["card_history"]
+        history_idx = 0
 
-    card = st.session_state["current_card"]
+    card = cards_by_id[history[history_idx]]
+    saved_hints = get_saved_study_aid(card, "hints")
+    saved_mnemonic = get_saved_study_aid(card, "mnemonic")
+
     hints_data = st.session_state.get("hints_data")
     mnemonic_data = st.session_state.get("mnemonic_data")
 
@@ -629,7 +743,7 @@ def main():
     st.markdown(
         f"""
         <div class="card-box">
-            <div class="deck-badge">{card['deck_name']} · 누적 정답 {card.get('correct_count', 0)} / 오답 {card.get('wrong_count', 0)}</div>
+            <div class="deck-badge">{card['deck_name']} · 기록 {history_idx + 1}/{len(history)} · 누적 정답 {card.get('correct_count', 0)} / 오답 {card.get('wrong_count', 0)}</div>
             <div><strong>[문제]</strong><br>{card['question'].replace(chr(10), '<br>')}</div>
         </div>
         """,
@@ -641,22 +755,50 @@ def main():
         control_id=f"question-{card['id']}",
     )
 
-    # 3단계 힌트 버튼 및 표시
-    if st.button(f"💡 3단계 힌트 보기 (현재 {st.session_state['hint_level']}/3단계)"):
-        if st.session_state["hints_data"] is None:
-            with st.spinner("3단계 힌트를 생성하는 중..."):
-                st.session_state["hints_data"] = call_gemini_study_aid(
-                    "hints", card["question"], card["answer"], card["deck_name"]
-                )
-        if st.session_state["hint_level"] < 3:
+    if st.session_state.get("db_save_warning"):
+        st.warning(st.session_state["db_save_warning"])
+
+    # 3단계 힌트 버튼 및 표시 (DB 저장값 즉시 표시 + 새로 생성 지원)
+    hint_btn_label = (
+        f"💡 3단계 힌트 보기 (저장됨 · 현재 {st.session_state['hint_level']}/3단계)"
+        if saved_hints
+        else f"💡 3단계 힌트 보기 (현재 {st.session_state['hint_level']}/3단계)"
+    )
+    if st.button(hint_btn_label):
+        if st.session_state["hints_data"] is None or "error" in st.session_state["hints_data"]:
+            if saved_hints is not None:
+                st.session_state["hints_data"] = saved_hints
+                st.session_state["hints_source"] = "saved"
+            else:
+                with st.spinner("3단계 힌트를 생성하는 중..."):
+                    result = call_gemini_study_aid(
+                        "hints", card["question"], card["answer"], card["deck_name"]
+                    )
+                st.session_state["hints_data"] = result
+                if "error" not in result:
+                    st.session_state["hints_source"] = "generated"
+                    st.session_state["db_save_warning"] = save_study_aid_to_db(
+                        supabase, card, "hints", result
+                    )
+        if (
+            st.session_state["hints_data"]
+            and "error" not in st.session_state["hints_data"]
+            and st.session_state["hint_level"] < 3
+        ):
             st.session_state["hint_level"] += 1
         st.rerun()
 
     if hints_data and "error" in hints_data:
         st.error(hints_data["error"])
     elif hints_data and st.session_state["hint_level"] >= 1:
+        if st.session_state.get("hints_source") == "saved":
+            st.caption("💾 저장된 힌트를 불러왔습니다. (API 재호출 없음)")
+        elif st.session_state.get("hints_source") == "generated":
+            st.caption("✨ 새로 생성해 `flashcards`에 저장했습니다.")
+
         for lvl in range(1, st.session_state["hint_level"] + 1):
             st.info(f"**힌트 {lvl}단계:** {hints_data.get(f'hint{lvl}', '')}")
+
         opened_hints_tts = build_hints_tts_text(hints_data, max_level=st.session_state["hint_level"])
         if opened_hints_tts:
             render_tts_button(
@@ -665,46 +807,97 @@ def main():
                 control_id=f"hints-{card['id']}-{st.session_state['hint_level']}",
             )
 
-    # 암기 비법 버튼 및 표시
-    if st.button("🧠 암기 비법 보기"):
-        if st.session_state["mnemonic_data"] is None:
-            with st.spinner("암기 비법을 정리하는 중..."):
-                st.session_state["mnemonic_data"] = call_gemini_study_aid(
-                    "mnemonic", card["question"], card["answer"], card["deck_name"]
+        if st.button("🔄 힌트 새로 생성", key=f"regen_hints_{card['id']}"):
+            with st.spinner("3단계 힌트를 새로 생성하는 중..."):
+                new_hints = call_gemini_study_aid(
+                    "hints", card["question"], card["answer"], card["deck_name"]
                 )
+            st.session_state["hints_data"] = new_hints
+            if "error" not in new_hints:
+                st.session_state["hints_source"] = "generated"
+                st.session_state["db_save_warning"] = save_study_aid_to_db(
+                    supabase, card, "hints", new_hints
+                )
+                if st.session_state["hint_level"] < 1:
+                    st.session_state["hint_level"] = 1
+            st.rerun()
+
+    # 암기 비법 버튼 및 표시 (DB 저장값 즉시 표시 + 새로 생성 지원)
+    mnemonic_btn_label = "🧠 암기 비법 보기 (저장됨)" if saved_mnemonic else "🧠 암기 비법 보기"
+    if st.button(mnemonic_btn_label):
+        if (
+            st.session_state["show_mnemonic"]
+            and st.session_state["mnemonic_data"]
+            and "error" not in st.session_state["mnemonic_data"]
+        ):
+            st.session_state["show_mnemonic"] = False
+        else:
+            if saved_mnemonic is not None:
+                st.session_state["mnemonic_data"] = saved_mnemonic
+                st.session_state["mnemonic_source"] = "saved"
+            else:
+                with st.spinner("암기 비법을 정리하는 중..."):
+                    result = call_gemini_study_aid(
+                        "mnemonic", card["question"], card["answer"], card["deck_name"]
+                    )
+                st.session_state["mnemonic_data"] = result
+                if "error" not in result:
+                    st.session_state["mnemonic_source"] = "generated"
+                    st.session_state["db_save_warning"] = save_study_aid_to_db(
+                        supabase, card, "mnemonic", result
+                    )
+            st.session_state["show_mnemonic"] = True
         st.rerun()
 
-    if mnemonic_data and "error" in mnemonic_data:
-        st.error(mnemonic_data["error"])
-    elif mnemonic_data:
-        mnemonic_text = str(mnemonic_data.get("mnemonic", "")).strip()
-        points = mnemonic_data.get("key_points", [])
-        recall_check = str(mnemonic_data.get("recall_check", "")).strip()
-
-        if isinstance(points, list):
-            clean_points = [str(p).strip() for p in points if str(p).strip()]
-        elif isinstance(points, str) and points.strip():
-            clean_points = [points.strip()]
+    if st.session_state["show_mnemonic"] and mnemonic_data:
+        if "error" in mnemonic_data:
+            st.error(mnemonic_data["error"])
         else:
-            clean_points = []
+            mnemonic_text = str(mnemonic_data.get("mnemonic", "")).strip()
+            points = mnemonic_data.get("key_points", [])
+            recall_check = str(mnemonic_data.get("recall_check", "")).strip()
 
-        points_md = "\n".join(f"- {p}" for p in clean_points) if clean_points else "- 없음"
+            if isinstance(points, list):
+                clean_points = [str(p).strip() for p in points if str(p).strip()]
+            elif isinstance(points, str) and points.strip():
+                clean_points = [points.strip()]
+            else:
+                clean_points = []
 
-        with st.container(border=True):
-            st.markdown("#### 🧠 암기 비법")
-            if mnemonic_text:
-                st.markdown(mnemonic_text)
-            st.markdown("**핵심 포인트**")
-            st.markdown(points_md)
-            if recall_check:
-                st.markdown("**스스로 점검**")
-                st.markdown(recall_check)
-        if mnemonic_all_tts:
-            render_tts_button(
-                label="🔊 암기 비법 듣기",
-                text=mnemonic_all_tts,
-                control_id=f"mnemonic-{card['id']}",
-            )
+            points_md = "\n".join(f"- {p}" for p in clean_points) if clean_points else "- 없음"
+
+            with st.container(border=True):
+                st.markdown("#### 🧠 암기 비법")
+                if st.session_state.get("mnemonic_source") == "saved":
+                    st.caption("💾 저장된 암기 비법을 불러왔습니다. (API 재호출 없음)")
+                elif st.session_state.get("mnemonic_source") == "generated":
+                    st.caption("✨ 새로 생성해 `flashcards`에 저장했습니다.")
+                if mnemonic_text:
+                    st.markdown(mnemonic_text)
+                st.markdown("**핵심 포인트**")
+                st.markdown(points_md)
+                if recall_check:
+                    st.markdown("**스스로 점검**")
+                    st.markdown(recall_check)
+            if mnemonic_all_tts:
+                render_tts_button(
+                    label="🔊 암기 비법 듣기",
+                    text=mnemonic_all_tts,
+                    control_id=f"mnemonic-{card['id']}",
+                )
+            if st.button("🔄 암기 비법 새로 생성", key=f"regen_mnemonic_{card['id']}"):
+                with st.spinner("암기 비법을 새로 생성하는 중..."):
+                    new_mnemonic = call_gemini_study_aid(
+                        "mnemonic", card["question"], card["answer"], card["deck_name"]
+                    )
+                st.session_state["mnemonic_data"] = new_mnemonic
+                if "error" not in new_mnemonic:
+                    st.session_state["mnemonic_source"] = "generated"
+                    st.session_state["db_save_warning"] = save_study_aid_to_db(
+                        supabase, card, "mnemonic", new_mnemonic
+                    )
+                st.session_state["show_mnemonic"] = True
+                st.rerun()
 
     # 정답 확인 및 채점 버튼
     if st.button("📖 정답 확인"):
@@ -739,11 +932,7 @@ def main():
             st.session_state["correct_session"] += 1
             update_card_result(supabase, card, True)
 
-            st.session_state["current_card"] = pick_next_card(filtered_cards, pick_mode, card["id"])
-            st.session_state["show_answer"] = False
-            st.session_state["hint_level"] = 0
-            st.session_state["hints_data"] = None
-            st.session_state["mnemonic_data"] = None
+            advance_to_next_card(filtered_cards, pick_mode, card["id"])
             st.rerun()
 
     with col_no:
@@ -753,11 +942,19 @@ def main():
             st.session_state["solved_count"] += 1
             update_card_result(supabase, card, False)
 
-            st.session_state["current_card"] = pick_next_card(filtered_cards, pick_mode, card["id"])
-            st.session_state["show_answer"] = False
-            st.session_state["hint_level"] = 0
-            st.session_state["hints_data"] = None
-            st.session_state["mnemonic_data"] = None
+            advance_to_next_card(filtered_cards, pick_mode, card["id"])
+            st.rerun()
+
+    # 이전 문제 / 다음 문제 이동 버튼
+    col_prev, col_next = st.columns(2)
+    with col_prev:
+        if st.button("⬅️ 이전 문제", disabled=(history_idx <= 0)):
+            st.session_state["history_index"] = history_idx - 1
+            reset_card_view_state()
+            st.rerun()
+    with col_next:
+        if st.button("➡️ 다음 문제"):
+            advance_to_next_card(filtered_cards, pick_mode, card["id"])
             st.rerun()
 
     with st.expander("로그아웃 / 세션 초기화"):
