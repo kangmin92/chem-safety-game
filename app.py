@@ -1,5 +1,6 @@
 import json
 import os
+import time
 from datetime import datetime, timezone
 import streamlit as st
 from supabase import Client, create_client
@@ -166,17 +167,47 @@ def call_gemini_study_aid(mode: str, question: str, answer: str, deck_name: str)
             temperature=0.2,
         )
 
-    response = client.models.generate_content(
-        model=get_gemini_model(),
-        contents=prompt,
-        config=config,
-    )
+    retry_delays = (1.5, 3.0)
+    response = None
+    last_error = None
+
+    for attempt in range(len(retry_delays) + 1):
+        try:
+            response = client.models.generate_content(
+                model=get_gemini_model(),
+                contents=prompt,
+                config=config,
+            )
+            break
+        except Exception as exc:
+            last_error = exc
+            err_msg = str(exc)
+            is_unavailable = (
+                getattr(exc, "code", None) == 503
+                or "503" in err_msg
+                or "UNAVAILABLE" in err_msg.upper()
+            )
+            if is_unavailable and attempt < len(retry_delays):
+                time.sleep(retry_delays[attempt])
+                continue
+            if is_unavailable:
+                return {
+                    "error": f"Gemini 서버가 일시적으로 혼잡합니다(503 UNAVAILABLE). 잠시 후 다시 시도해 주세요. ({err_msg})"
+                }
+            return {"error": f"Gemini 호출 중 오류가 발생했습니다: {err_msg}"}
+
+    if response is None:
+        return {"error": f"Gemini 응답을 받지 못했습니다: {last_error}"}
+
     raw_text = (response.text or "").strip()
     try:
         return json.loads(raw_text)
     except json.JSONDecodeError:
         cleaned = raw_text.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-        return json.loads(cleaned)
+        try:
+            return json.loads(cleaned)
+        except json.JSONDecodeError as exc:
+            return {"error": f"Gemini 응답 JSON 파싱에 실패했습니다: {exc}"}
 
 
 def pick_next_card(cards: list[dict], mode: str, current_id: int | None) -> dict | None:
