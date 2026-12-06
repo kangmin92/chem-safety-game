@@ -1603,7 +1603,17 @@ def main():
     answer_tts = clean_text_for_tts(card["answer"])
     mnemonic_all_tts = build_mnemonic_tts_text(mnemonic_data)
 
-    # 문제 카드 출력
+    # 개별 듣기 버튼(문제/정답/힌트/암기비법) 온오프 토글 (기본 숨김으로 화면 간결 유지)
+    show_individual_tts = st.toggle(
+        "🔊 개별 듣기 버튼 보기",
+        value=False,
+        key="show_individual_tts",
+    )
+
+    # ==========================================================
+    # 1) 콘텐츠 카드 묶음: [문제] -> [정답] -> [암기 비법] -> [힌트] 연속 배치
+    # ==========================================================
+    # [문제] 카드
     st.markdown(
         f"""
         <div class="card-box">
@@ -1613,12 +1623,229 @@ def main():
         """,
         unsafe_allow_html=True,
     )
-    render_tts_button(
-        label="🔊 문제 듣기",
-        text=f"문제. {question_tts}",
-        control_id=f"question-{card['id']}",
+    if show_individual_tts:
+        render_tts_button(
+            label="🔊 문제 듣기",
+            text=f"문제. {question_tts}",
+            control_id=f"question-{card['id']}",
+        )
+
+    # [정답] 카드 (문제 바로 아래에 이어서 배치)
+    if st.session_state["show_answer"]:
+        st.markdown(
+            f"""
+            <div class="card-box answer-box">
+                <div><strong>[정답]</strong><br>{card['answer'].replace(chr(10), '<br>')}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        if show_individual_tts:
+            render_tts_button(
+                label="🔊 정답 듣기",
+                text=f"정답. {answer_tts}",
+                control_id=f"answer-{card['id']}",
+            )
+
+    # [암기 비법] 카드 (문제·정답 바로 아래에 이어서 배치)
+    if st.session_state["show_mnemonic"] and mnemonic_data:
+        if "error" in mnemonic_data:
+            st.error(mnemonic_data["error"])
+        else:
+            mnemonic_text = str(mnemonic_data.get("mnemonic", "")).strip()
+            points = mnemonic_data.get("key_points", [])
+            recall_check = str(mnemonic_data.get("recall_check", "")).strip()
+
+            if isinstance(points, list):
+                clean_points = [str(p).strip() for p in points if str(p).strip()]
+            elif isinstance(points, str) and points.strip():
+                clean_points = [points.strip()]
+            else:
+                clean_points = []
+
+            points_md = "\n".join(f"- {p}" for p in clean_points) if clean_points else "- 없음"
+
+            with st.container(border=True):
+                st.markdown("#### 🧠 암기 비법")
+                if st.session_state.get("mnemonic_source") == "saved":
+                    st.caption("💾 저장된 암기 비법을 불러왔습니다. (API 재호출 없음)")
+                elif st.session_state.get("mnemonic_source") == "generated":
+                    st.caption("✨ 새로 생성해 `flashcards`에 저장했습니다.")
+                elif st.session_state.get("mnemonic_source") == "manual":
+                    st.caption("✏️ 직접 입력·수정한 암기 비법이 `flashcards`에 저장되었습니다.")
+                if mnemonic_text:
+                    st.markdown(mnemonic_text)
+                st.markdown("**핵심 포인트**")
+                st.markdown(points_md)
+                if recall_check:
+                    st.markdown("**스스로 점검**")
+                    st.markdown(recall_check)
+            if show_individual_tts and mnemonic_all_tts:
+                render_tts_button(
+                    label="🔊 암기 비법 듣기",
+                    text=mnemonic_all_tts,
+                    control_id=f"mnemonic-{card['id']}",
+                )
+
+    # [3단계 힌트] 카드 (열려 있는 단계만 표시)
+    if hints_data and "error" in hints_data:
+        st.error(hints_data["error"])
+    elif hints_data and st.session_state["hint_level"] >= 1:
+        if st.session_state.get("hints_source") == "saved":
+            st.caption("💾 저장된 힌트를 불러왔습니다. (API 재호출 없음)")
+        elif st.session_state.get("hints_source") == "generated":
+            st.caption("✨ 새로 생성해 `flashcards`에 저장했습니다.")
+        elif st.session_state.get("hints_source") == "manual":
+            st.caption("✏️ 직접 입력·수정한 힌트가 `flashcards`에 저장되었습니다.")
+
+        for lvl in range(1, st.session_state["hint_level"] + 1):
+            hint_val = str(hints_data.get(f"hint{lvl}", "")).strip()
+            if hint_val:
+                st.info(f"**힌트 {lvl}단계:** {hint_val}")
+                if show_individual_tts:
+                    render_tts_button(
+                        label=f"🔊 {lvl}단계 듣기",
+                        text=f"힌트 {lvl}단계. {clean_text_for_tts(hint_val)}",
+                        control_id=f"hint-{card['id']}-{lvl}",
+                    )
+
+    # 화면 연동 TTS 실행기 (문제+정답 / 문제+암기비법 / 선택 덱 전체 듣기 / 정지 동기화)
+    render_tts_runner(
+        st.session_state.get("auto_speak_payload"),
+        st.session_state.get("force_stop_tts_seq", 0),
     )
 
+    if st.session_state.get("db_save_warning"):
+        st.warning(st.session_state["db_save_warning"])
+    if st.session_state.pop("hints_save_success", False):
+        st.success("✅ 저장되었습니다")
+    if st.session_state.pop("hints_delete_success", False):
+        st.info("🗑️ 저장된 힌트를 삭제했습니다. 힌트 보기를 다시 누르면 새로 생성합니다.")
+    if st.session_state.pop("mnemonic_save_success", False):
+        st.success("✅ 저장되었습니다")
+    if st.session_state.pop("mnemonic_delete_success", False):
+        st.info("🗑️ 저장된 암기 비법을 삭제했습니다. 암기 비법을 다시 누르면 새로 생성합니다.")
+
+    # 직접 입력 / 수정 폼 (열려 있을 때만 표시)
+    if st.session_state["edit_hints_open"]:
+        prefill_hints = (
+            hints_data
+            if (hints_data and "error" not in hints_data)
+            else (saved_hints or {})
+        )
+        with st.form(key=f"manual_hints_form_{card['id']}"):
+            st.markdown("**✏️ 3단계 힌트 직접 입력 / 수정**")
+            hint1_input = st.text_area(
+                "1단계 힌트 (hint1)",
+                value=str(prefill_hints.get("hint1", "")),
+                height=80,
+                placeholder="초성·글자 수·접근 관점 등을 입력하세요",
+            )
+            hint2_input = st.text_area(
+                "2단계 힌트 (hint2)",
+                value=str(prefill_hints.get("hint2", "")),
+                height=80,
+                placeholder="관련 화공안전 개념·원리 연결을 입력하세요",
+            )
+            hint3_input = st.text_area(
+                "3단계 힌트 (hint3)",
+                value=str(prefill_hints.get("hint3", "")),
+                height=100,
+                placeholder="정답 핵심 골자 힌트를 입력하세요",
+            )
+            submitted_hints = st.form_submit_button("💾 힌트 저장")
+
+        if submitted_hints:
+            manual_hints = {
+                "hint1": hint1_input.strip(),
+                "hint2": hint2_input.strip(),
+                "hint3": hint3_input.strip(),
+            }
+            if not any(manual_hints.values()):
+                st.warning("최소 1개 이상의 힌트를 입력해 주세요.")
+            else:
+                save_err = save_study_aid_to_db(supabase, card, "hints", manual_hints)
+                st.session_state["hints_data"] = manual_hints
+                st.session_state["hints_source"] = "manual"
+                max_filled_lvl = max(
+                    (lvl for lvl in (1, 2, 3) if manual_hints[f"hint{lvl}"]),
+                    default=1,
+                )
+                st.session_state["hint_level"] = max(st.session_state["hint_level"], max_filled_lvl)
+                st.session_state["edit_hints_open"] = False
+                if save_err is None:
+                    st.session_state["hints_save_success"] = True
+                    st.session_state["db_save_warning"] = None
+                else:
+                    st.session_state["db_save_warning"] = save_err
+                st.rerun()
+
+    if st.session_state["edit_mnemonic_open"]:
+        prefill_mnemonic = (
+            mnemonic_data
+            if (mnemonic_data and "error" not in mnemonic_data)
+            else (saved_mnemonic or {})
+        )
+        prefill_points = prefill_mnemonic.get("key_points", [])
+        if isinstance(prefill_points, list):
+            prefill_points_text = "\n".join(str(p).strip() for p in prefill_points if str(p).strip())
+        elif isinstance(prefill_points, str):
+            prefill_points_text = prefill_points.strip()
+        else:
+            prefill_points_text = ""
+
+        with st.form(key=f"manual_mnemonic_form_{card['id']}"):
+            st.markdown("**✏️ 암기 비법 직접 입력 / 수정**")
+            mnemonic_input = st.text_area(
+                "암기 비법 · 두음법칙 (mnemonic)",
+                value=str(prefill_mnemonic.get("mnemonic", "")),
+                height=90,
+                placeholder="앞글자 두음법칙이나 연상 문장을 입력하세요",
+            )
+            key_points_input = st.text_area(
+                "핵심 포인트 (key_points · 한 줄에 하나씩 입력)",
+                value=prefill_points_text,
+                height=110,
+                placeholder="핵심 포인트 1\n핵심 포인트 2\n핵심 포인트 3",
+            )
+            recall_input = st.text_area(
+                "스스로 점검 질문 (recall_check)",
+                value=str(prefill_mnemonic.get("recall_check", "")),
+                height=80,
+                placeholder="스스로 떠올려 볼 짧은 확인 질문을 입력하세요",
+            )
+            submitted_mnemonic = st.form_submit_button("💾 암기 비법 저장")
+
+        if submitted_mnemonic:
+            parsed_points = [
+                re.sub(r"^\s*[-•·*]+\s*", "", line).strip()
+                for line in key_points_input.splitlines()
+                if line.strip()
+            ]
+            parsed_points = [p for p in parsed_points if p]
+            manual_mnemonic = {
+                "mnemonic": mnemonic_input.strip(),
+                "key_points": parsed_points,
+                "recall_check": recall_input.strip(),
+            }
+            if not (manual_mnemonic["mnemonic"] or manual_mnemonic["key_points"] or manual_mnemonic["recall_check"]):
+                st.warning("최소 한 가지 항목 이상 입력해 주세요.")
+            else:
+                save_err = save_study_aid_to_db(supabase, card, "mnemonic", manual_mnemonic)
+                st.session_state["mnemonic_data"] = manual_mnemonic
+                st.session_state["mnemonic_source"] = "manual"
+                st.session_state["show_mnemonic"] = True
+                st.session_state["edit_mnemonic_open"] = False
+                if save_err is None:
+                    st.session_state["mnemonic_save_success"] = True
+                    st.session_state["db_save_warning"] = None
+                else:
+                    st.session_state["db_save_warning"] = save_err
+                st.rerun()
+
+    # ==========================================================
+    # 2) 조작 버튼 그룹 모음 (카드 묶음 아래쪽에 균형 배치)
+    # ==========================================================
     # 현재 문제 연속 듣기 + 화면 연동: [🔊 문제 + 정답] [🔊 문제 + 암기 비법]
     col_qa, col_qm = st.columns(2)
     with col_qa:
@@ -1689,16 +1916,7 @@ def main():
                     )
             st.rerun()
 
-    # 화면 연동 TTS 실행기 (문제+정답 / 문제+암기비법 / 선택 덱 전체 듣기 / 정지 동기화)
-    render_tts_runner(
-        st.session_state.get("auto_speak_payload"),
-        st.session_state.get("force_stop_tts_seq", 0),
-    )
-
-    if st.session_state.get("db_save_warning"):
-        st.warning(st.session_state["db_save_warning"])
-
-    # 학습 도우미 2열 가로 그룹: [💡 3단계 힌트 보기] [🧠 암기 비법 보기]
+    # 학습 도우미 2열 가로 그룹: [💡 힌트 보기] [🧠 암기 비법]
     hint_btn_label = (
         f"💡 힌트 💾 ({st.session_state['hint_level']}/3)"
         if saved_hints
@@ -1758,6 +1976,11 @@ def main():
                 st.session_state["show_mnemonic"] = True
             st.rerun()
 
+    # 정답 확인 버튼 (전체 너비 강조)
+    if st.button("🙈 정답 숨기기" if st.session_state["show_answer"] else "📖 정답 확인"):
+        st.session_state["show_answer"] = not st.session_state["show_answer"]
+        st.rerun()
+
     # 직접 입력 / 수정 2열 가로 그룹
     col_eh, col_em = st.columns(2)
     with col_eh:
@@ -1775,90 +1998,8 @@ def main():
             st.session_state["edit_mnemonic_open"] = not st.session_state["edit_mnemonic_open"]
             st.rerun()
 
-    if st.session_state.pop("hints_save_success", False):
-        st.success("✅ 저장되었습니다")
-    if st.session_state.pop("hints_delete_success", False):
-        st.info("🗑️ 저장된 힌트를 삭제했습니다. 힌트 보기를 다시 누르면 새로 생성합니다.")
-    if st.session_state.pop("mnemonic_save_success", False):
-        st.success("✅ 저장되었습니다")
-    if st.session_state.pop("mnemonic_delete_success", False):
-        st.info("🗑️ 저장된 암기 비법을 삭제했습니다. 암기 비법을 다시 누르면 새로 생성합니다.")
-
-    # 3단계 힌트 직접 입력 / 수정 폼
-    if st.session_state["edit_hints_open"]:
-        prefill_hints = (
-            hints_data
-            if (hints_data and "error" not in hints_data)
-            else (saved_hints or {})
-        )
-        with st.form(key=f"manual_hints_form_{card['id']}"):
-            st.markdown("**✏️ 3단계 힌트 직접 입력 / 수정**")
-            hint1_input = st.text_area(
-                "1단계 힌트 (hint1)",
-                value=str(prefill_hints.get("hint1", "")),
-                height=80,
-                placeholder="초성·글자 수·접근 관점 등을 입력하세요",
-            )
-            hint2_input = st.text_area(
-                "2단계 힌트 (hint2)",
-                value=str(prefill_hints.get("hint2", "")),
-                height=80,
-                placeholder="관련 화공안전 개념·원리 연결을 입력하세요",
-            )
-            hint3_input = st.text_area(
-                "3단계 힌트 (hint3)",
-                value=str(prefill_hints.get("hint3", "")),
-                height=100,
-                placeholder="정답 핵심 골자 힌트를 입력하세요",
-            )
-            submitted_hints = st.form_submit_button("💾 힌트 저장")
-
-        if submitted_hints:
-            manual_hints = {
-                "hint1": hint1_input.strip(),
-                "hint2": hint2_input.strip(),
-                "hint3": hint3_input.strip(),
-            }
-            if not any(manual_hints.values()):
-                st.warning("최소 1개 이상의 힌트를 입력해 주세요.")
-            else:
-                save_err = save_study_aid_to_db(supabase, card, "hints", manual_hints)
-                st.session_state["hints_data"] = manual_hints
-                st.session_state["hints_source"] = "manual"
-                max_filled_lvl = max(
-                    (lvl for lvl in (1, 2, 3) if manual_hints[f"hint{lvl}"]),
-                    default=1,
-                )
-                st.session_state["hint_level"] = max(st.session_state["hint_level"], max_filled_lvl)
-                st.session_state["edit_hints_open"] = False
-                if save_err is None:
-                    st.session_state["hints_save_success"] = True
-                    st.session_state["db_save_warning"] = None
-                else:
-                    st.session_state["db_save_warning"] = save_err
-                st.rerun()
-
-    # 3단계 힌트 표시 (단계별 개별 듣기 + 새로 생성 / 저장 삭제)
-    if hints_data and "error" in hints_data:
-        st.error(hints_data["error"])
-    elif hints_data and st.session_state["hint_level"] >= 1:
-        if st.session_state.get("hints_source") == "saved":
-            st.caption("💾 저장된 힌트를 불러왔습니다. (API 재호출 없음)")
-        elif st.session_state.get("hints_source") == "generated":
-            st.caption("✨ 새로 생성해 `flashcards`에 저장했습니다.")
-        elif st.session_state.get("hints_source") == "manual":
-            st.caption("✏️ 직접 입력·수정한 힌트가 `flashcards`에 저장되었습니다.")
-
-        for lvl in range(1, st.session_state["hint_level"] + 1):
-            hint_val = str(hints_data.get(f"hint{lvl}", "")).strip()
-            if hint_val:
-                st.info(f"**힌트 {lvl}단계:** {hint_val}")
-                render_tts_button(
-                    label=f"🔊 {lvl}단계 듣기",
-                    text=f"힌트 {lvl}단계. {clean_text_for_tts(hint_val)}",
-                    control_id=f"hint-{card['id']}-{lvl}",
-                )
-
+    # 열린 힌트 / 암기 비법 관리 버튼 (새로 생성 · 저장 삭제)
+    if hints_data and "error" not in hints_data and st.session_state["hint_level"] >= 1:
         col_rh, col_dh = st.columns(2)
         with col_rh:
             if st.button("🔄 힌트 새로 생성", key=f"regen_hints_{card['id']}"):
@@ -1876,7 +2017,7 @@ def main():
                         st.session_state["hint_level"] = 1
                 st.rerun()
         with col_dh:
-            if st.button("🗑️ 저장 삭제", key=f"del_hints_{card['id']}"):
+            if st.button("🗑️ 힌트 삭제", key=f"del_hints_{card['id']}"):
                 del_err = delete_study_aid_from_db(supabase, card, "hints")
                 st.session_state["hints_data"] = None
                 st.session_state["hints_source"] = None
@@ -1889,157 +2030,35 @@ def main():
                     st.session_state["db_save_warning"] = del_err
                 st.rerun()
 
-    # 암기 비법 직접 입력 / 수정 폼
-    if st.session_state["edit_mnemonic_open"]:
-        prefill_mnemonic = (
-            mnemonic_data
-            if (mnemonic_data and "error" not in mnemonic_data)
-            else (saved_mnemonic or {})
-        )
-        prefill_points = prefill_mnemonic.get("key_points", [])
-        if isinstance(prefill_points, list):
-            prefill_points_text = "\n".join(str(p).strip() for p in prefill_points if str(p).strip())
-        elif isinstance(prefill_points, str):
-            prefill_points_text = prefill_points.strip()
-        else:
-            prefill_points_text = ""
-
-        with st.form(key=f"manual_mnemonic_form_{card['id']}"):
-            st.markdown("**✏️ 암기 비법 직접 입력 / 수정**")
-            mnemonic_input = st.text_area(
-                "암기 비법 · 두음법칙 (mnemonic)",
-                value=str(prefill_mnemonic.get("mnemonic", "")),
-                height=90,
-                placeholder="앞글자 두음법칙이나 연상 문장을 입력하세요",
-            )
-            key_points_input = st.text_area(
-                "핵심 포인트 (key_points · 한 줄에 하나씩 입력)",
-                value=prefill_points_text,
-                height=110,
-                placeholder="핵심 포인트 1\n핵심 포인트 2\n핵심 포인트 3",
-            )
-            recall_input = st.text_area(
-                "스스로 점검 질문 (recall_check)",
-                value=str(prefill_mnemonic.get("recall_check", "")),
-                height=80,
-                placeholder="스스로 떠올려 볼 짧은 확인 질문을 입력하세요",
-            )
-            submitted_mnemonic = st.form_submit_button("💾 암기 비법 저장")
-
-        if submitted_mnemonic:
-            parsed_points = [
-                re.sub(r"^\s*[-•·*]+\s*", "", line).strip()
-                for line in key_points_input.splitlines()
-                if line.strip()
-            ]
-            parsed_points = [p for p in parsed_points if p]
-            manual_mnemonic = {
-                "mnemonic": mnemonic_input.strip(),
-                "key_points": parsed_points,
-                "recall_check": recall_input.strip(),
-            }
-            if not (manual_mnemonic["mnemonic"] or manual_mnemonic["key_points"] or manual_mnemonic["recall_check"]):
-                st.warning("최소 한 가지 항목 이상 입력해 주세요.")
-            else:
-                save_err = save_study_aid_to_db(supabase, card, "mnemonic", manual_mnemonic)
-                st.session_state["mnemonic_data"] = manual_mnemonic
-                st.session_state["mnemonic_source"] = "manual"
+    if st.session_state["show_mnemonic"] and mnemonic_data and "error" not in mnemonic_data:
+        col_rm, col_dm = st.columns(2)
+        with col_rm:
+            if st.button("🔄 비법 새로 생성", key=f"regen_mnemonic_{card['id']}"):
+                with st.spinner("암기 비법을 새로 생성하는 중..."):
+                    new_mnemonic = call_gemini_study_aid(
+                        "mnemonic", card["question"], card["answer"], card["deck_name"]
+                    )
+                st.session_state["mnemonic_data"] = new_mnemonic
+                if "error" not in new_mnemonic:
+                    st.session_state["mnemonic_source"] = "generated"
+                    st.session_state["db_save_warning"] = save_study_aid_to_db(
+                        supabase, card, "mnemonic", new_mnemonic
+                    )
                 st.session_state["show_mnemonic"] = True
+                st.rerun()
+        with col_dm:
+            if st.button("🗑️ 비법 삭제", key=f"del_mnemonic_{card['id']}"):
+                del_err = delete_study_aid_from_db(supabase, card, "mnemonic")
+                st.session_state["mnemonic_data"] = None
+                st.session_state["mnemonic_source"] = None
+                st.session_state["show_mnemonic"] = False
                 st.session_state["edit_mnemonic_open"] = False
-                if save_err is None:
-                    st.session_state["mnemonic_save_success"] = True
+                if del_err is None:
+                    st.session_state["mnemonic_delete_success"] = True
                     st.session_state["db_save_warning"] = None
                 else:
-                    st.session_state["db_save_warning"] = save_err
+                    st.session_state["db_save_warning"] = del_err
                 st.rerun()
-
-    # 암기 비법 표시 (개별 듣기 + 새로 생성 / 저장 삭제)
-    if st.session_state["show_mnemonic"] and mnemonic_data:
-        if "error" in mnemonic_data:
-            st.error(mnemonic_data["error"])
-        else:
-            mnemonic_text = str(mnemonic_data.get("mnemonic", "")).strip()
-            points = mnemonic_data.get("key_points", [])
-            recall_check = str(mnemonic_data.get("recall_check", "")).strip()
-
-            if isinstance(points, list):
-                clean_points = [str(p).strip() for p in points if str(p).strip()]
-            elif isinstance(points, str) and points.strip():
-                clean_points = [points.strip()]
-            else:
-                clean_points = []
-
-            points_md = "\n".join(f"- {p}" for p in clean_points) if clean_points else "- 없음"
-
-            with st.container(border=True):
-                st.markdown("#### 🧠 암기 비법")
-                if st.session_state.get("mnemonic_source") == "saved":
-                    st.caption("💾 저장된 암기 비법을 불러왔습니다. (API 재호출 없음)")
-                elif st.session_state.get("mnemonic_source") == "generated":
-                    st.caption("✨ 새로 생성해 `flashcards`에 저장했습니다.")
-                elif st.session_state.get("mnemonic_source") == "manual":
-                    st.caption("✏️ 직접 입력·수정한 암기 비법이 `flashcards`에 저장되었습니다.")
-                if mnemonic_text:
-                    st.markdown(mnemonic_text)
-                st.markdown("**핵심 포인트**")
-                st.markdown(points_md)
-                if recall_check:
-                    st.markdown("**스스로 점검**")
-                    st.markdown(recall_check)
-            if mnemonic_all_tts:
-                render_tts_button(
-                    label="🔊 암기 비법 듣기",
-                    text=mnemonic_all_tts,
-                    control_id=f"mnemonic-{card['id']}",
-                )
-            col_rm, col_dm = st.columns(2)
-            with col_rm:
-                if st.button("🔄 비법 새로 생성", key=f"regen_mnemonic_{card['id']}"):
-                    with st.spinner("암기 비법을 새로 생성하는 중..."):
-                        new_mnemonic = call_gemini_study_aid(
-                            "mnemonic", card["question"], card["answer"], card["deck_name"]
-                        )
-                    st.session_state["mnemonic_data"] = new_mnemonic
-                    if "error" not in new_mnemonic:
-                        st.session_state["mnemonic_source"] = "generated"
-                        st.session_state["db_save_warning"] = save_study_aid_to_db(
-                            supabase, card, "mnemonic", new_mnemonic
-                        )
-                    st.session_state["show_mnemonic"] = True
-                    st.rerun()
-            with col_dm:
-                if st.button("🗑️ 저장 삭제", key=f"del_mnemonic_{card['id']}"):
-                    del_err = delete_study_aid_from_db(supabase, card, "mnemonic")
-                    st.session_state["mnemonic_data"] = None
-                    st.session_state["mnemonic_source"] = None
-                    st.session_state["show_mnemonic"] = False
-                    st.session_state["edit_mnemonic_open"] = False
-                    if del_err is None:
-                        st.session_state["mnemonic_delete_success"] = True
-                        st.session_state["db_save_warning"] = None
-                    else:
-                        st.session_state["db_save_warning"] = del_err
-                    st.rerun()
-
-    # 정답 확인 버튼 (전체 너비 강조)
-    if st.button("🙈 정답 숨기기" if st.session_state["show_answer"] else "📖 정답 확인"):
-        st.session_state["show_answer"] = not st.session_state["show_answer"]
-        st.rerun()
-
-    if st.session_state["show_answer"]:
-        st.markdown(
-            f"""
-            <div class="card-box answer-box">
-                <div><strong>[정답]</strong><br>{card['answer'].replace(chr(10), '<br>')}</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        render_tts_button(
-            label="🔊 정답 듣기",
-            text=f"정답. {answer_tts}",
-            control_id=f"answer-{card['id']}",
-        )
 
     # 채점 2열 가로 그룹: [✅ 맞았어요] [❌ 틀렸어요]
     col_ok, col_no = st.columns(2)
