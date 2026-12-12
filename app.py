@@ -1,6 +1,7 @@
 import html
 import json
 import os
+import random
 import re
 import time
 from datetime import datetime, timezone
@@ -345,12 +346,46 @@ def call_gemini_study_aid(mode: str, question: str, answer: str, deck_name: str)
             return {"error": f"Gemini 응답 JSON 파싱에 실패했습니다: {exc}"}
 
 
-def pick_next_card(cards: list[dict], mode: str, current_id: int | None) -> dict | None:
+def reset_random_queue() -> None:
+    st.session_state["random_queue"] = []
+    st.session_state["random_queue_scope"] = None
+    st.session_state["random_queue_round_notice"] = False
+
+
+def build_shuffled_queue(
+    cards: list[dict],
+    exclude_ids: set[int] | None = None,
+    avoid_first_id: int | None = None,
+) -> list[int]:
+    all_ids = [c["id"] for c in cards]
+    if not all_ids:
+        return []
+
+    if exclude_ids:
+        queue = [cid for cid in all_ids if cid not in exclude_ids]
+        if not queue:
+            queue = list(all_ids)
+    else:
+        queue = list(all_ids)
+
+    random.shuffle(queue)
+    if len(queue) > 1 and avoid_first_id is not None and queue[0] == avoid_first_id:
+        swap_idx = random.randrange(1, len(queue))
+        queue[0], queue[swap_idx] = queue[swap_idx], queue[0]
+    return queue
+
+
+def pick_next_card(
+    cards: list[dict],
+    mode: str,
+    current_id: int | None,
+    is_initial: bool = False,
+) -> dict | None:
     if not cards:
         return None
-    pool = [c for c in cards if c["id"] != current_id] if len(cards) > 1 else cards
 
     if mode == "오답/취약 우선":
+        pool = [c for c in cards if c["id"] != current_id] if len(cards) > 1 else cards
         # 틀린 횟수가 많거나 정답률이 낮은 카드를 우선 선택
         scored = sorted(
             pool,
@@ -361,13 +396,30 @@ def pick_next_card(cards: list[dict], mode: str, current_id: int | None) -> dict
             ),
         )
         top_slice = scored[: max(1, min(15, len(scored)))]
-        import random
-
         return random.choice(top_slice)
 
-    import random
+    # 랜덤 출제: 현재 덱 범위의 모든 문항을 중복 없이 1회씩 출제한 뒤 소진 시 재셔플
+    cards_by_id = {c["id"]: c for c in cards}
+    valid_ids = set(cards_by_id.keys())
+    current_scope = tuple(sorted(st.session_state.get("active_decks", [])))
+    saved_scope = st.session_state.get("random_queue_scope")
 
-    return random.choice(pool)
+    raw_queue = st.session_state.get("random_queue")
+    queue = [cid for cid in raw_queue if cid in valid_ids] if isinstance(raw_queue, list) else []
+
+    if is_initial or saved_scope != current_scope:
+        exclude_ids = {current_id} if (current_id is not None and len(valid_ids) > 1) else None
+        queue = build_shuffled_queue(cards, exclude_ids=exclude_ids, avoid_first_id=current_id)
+        st.session_state["random_queue_round_notice"] = False
+    elif not queue:
+        # 현재 라운드의 전 문항을 모두 출제했으므로 새 순서로 재셔플
+        queue = build_shuffled_queue(cards, avoid_first_id=current_id)
+        st.session_state["random_queue_round_notice"] = True
+
+    next_id = queue.pop(0)
+    st.session_state["random_queue"] = queue
+    st.session_state["random_queue_scope"] = current_scope
+    return cards_by_id[next_id]
 
 
 def update_card_result(supabase: Client, card: dict, is_correct: bool) -> None:
@@ -1452,6 +1504,9 @@ def main():
     st.session_state.setdefault("pick_mode", "랜덤 출제")
     st.session_state.setdefault("card_history", [])
     st.session_state.setdefault("history_index", 0)
+    st.session_state.setdefault("random_queue", [])
+    st.session_state.setdefault("random_queue_scope", None)
+    st.session_state.setdefault("random_queue_round_notice", False)
 
     supabase = init_supabase()
     all_cards = load_cards(supabase)
@@ -1522,12 +1577,17 @@ def main():
             stop_deck_autoplay()
             st.session_state["active_decks"] = list(draft_decks)
             st.session_state["pick_mode"] = draft_pick_mode
+            reset_random_queue()
             applied_cards = (
                 all_cards
                 if not st.session_state["active_decks"]
                 else [c for c in all_cards if c.get("deck_name") in st.session_state["active_decks"]]
             )
-            first_card = pick_next_card(applied_cards, draft_pick_mode, None) if applied_cards else None
+            first_card = (
+                pick_next_card(applied_cards, draft_pick_mode, None, is_initial=True)
+                if applied_cards
+                else None
+            )
             st.session_state["card_history"] = [first_card["id"]] if first_card else []
             st.session_state["history_index"] = 0
             reset_card_view_state()
@@ -1545,9 +1605,32 @@ def main():
         return
 
     cards_by_id = {c["id"]: c for c in filtered_cards}
-    st.caption(
+
+    history = st.session_state["card_history"]
+    history_idx = st.session_state["history_index"]
+    current_id = (
+        history[history_idx]
+        if history and 0 <= history_idx < len(history)
+        else None
+    )
+
+    if current_id is None or current_id not in cards_by_id:
+        first_card = pick_next_card(filtered_cards, pick_mode, None, is_initial=True)
+        st.session_state["card_history"] = [first_card["id"]] if first_card else []
+        st.session_state["history_index"] = 0
+        reset_card_view_state()
+        history = st.session_state["card_history"]
+        history_idx = 0
+
+    remaining_random_count = len(
+        [cid for cid in st.session_state.get("random_queue", []) if cid in cards_by_id]
+    )
+    scope_caption = (
         f"적용된 출제 범위: {'전체 덱' if not active_decks else f'{len(active_decks)}개 덱 선택'} · 총 {len(filtered_cards)}문항"
     )
+    if pick_mode == "랜덤 출제":
+        scope_caption += f" · 미출제 남은 문항 {remaining_random_count}개"
+    st.caption(scope_caption)
 
     # 선택한 덱 전체 듣기 패널 (화면 자동 동기화 지원)
     with st.container(border=True):
@@ -1628,21 +1711,8 @@ def main():
             else:
                 st.session_state["deck_play_active"] = False
 
-    history = st.session_state["card_history"]
-    history_idx = st.session_state["history_index"]
-    current_id = (
-        history[history_idx]
-        if history and 0 <= history_idx < len(history)
-        else None
-    )
-
-    if current_id is None or current_id not in cards_by_id:
-        first_card = pick_next_card(filtered_cards, pick_mode, None)
-        st.session_state["card_history"] = [first_card["id"]] if first_card else []
-        st.session_state["history_index"] = 0
-        reset_card_view_state()
-        history = st.session_state["card_history"]
-        history_idx = 0
+    if st.session_state.pop("random_queue_round_notice", False):
+        st.info("🔄 선택한 덱의 모든 문제를 다 풀어 새 순서로 다시 출제합니다")
 
     card = cards_by_id[history[history_idx]]
     saved_hints = get_saved_study_aid(card, "hints")
