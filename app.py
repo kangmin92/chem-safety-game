@@ -427,13 +427,17 @@ def update_card_result(supabase: Client, card: dict, is_correct: bool) -> None:
     new_correct = int(card.get("correct_count", 0)) + (1 if is_correct else 0)
     new_wrong = int(card.get("wrong_count", 0)) + (0 if is_correct else 1)
 
-    supabase.table("flashcards").update(
-        {
-            "correct_count": new_correct,
-            "wrong_count": new_wrong,
-            "last_reviewed_at": now_iso,
-        }
-    ).eq("id", card["id"]).execute()
+    try:
+        supabase.table("flashcards").update(
+            {
+                "correct_count": new_correct,
+                "wrong_count": new_wrong,
+                "last_reviewed_at": now_iso,
+            }
+        ).eq("id", card["id"]).execute()
+    except Exception as exc:
+        st.session_state["db_save_warning"] = f"채점 기록 저장에 실패했습니다: {exc}"
+        return
 
     card["correct_count"] = new_correct
     card["wrong_count"] = new_wrong
@@ -505,6 +509,91 @@ def delete_study_aid_from_db(supabase: Client, card: dict, kind: str) -> str | N
     return None
 
 
+def update_flashcard_in_db(
+    supabase: Client,
+    card: dict,
+    deck_name: str,
+    question: str,
+    answer: str,
+) -> str | None:
+    try:
+        supabase.table("flashcards").update(
+            {
+                "deck_name": deck_name,
+                "question": question,
+                "answer": answer,
+            }
+        ).eq("id", card["id"]).execute()
+    except Exception as exc:
+        return f"문제 수정 저장에 실패했습니다: {exc}"
+
+    card["deck_name"] = deck_name
+    card["question"] = question
+    card["answer"] = answer
+    load_cards.clear()
+    return None
+
+
+def insert_flashcard_in_db(
+    supabase: Client,
+    deck_name: str,
+    question: str,
+    answer: str,
+) -> tuple[dict | None, str | None]:
+    try:
+        res = (
+            supabase.table("flashcards")
+            .insert(
+                {
+                    "deck_name": deck_name,
+                    "question": question,
+                    "answer": answer,
+                }
+            )
+            .execute()
+        )
+    except Exception as exc:
+        return None, f"새 문제 추가에 실패했습니다: {exc}"
+
+    load_cards.clear()
+    inserted = res.data[0] if (res and res.data) else None
+
+    # 현재 활성 덱 범위에 속하면 랜덤 대기열에도 새 문항 ID를 반영
+    if inserted and "id" in inserted:
+        active_decks = st.session_state.get("active_decks", [])
+        in_active_scope = (not active_decks) or (deck_name in active_decks)
+        if in_active_scope and isinstance(st.session_state.get("random_queue"), list):
+            new_id = inserted["id"]
+            queue = st.session_state["random_queue"]
+            if new_id not in queue:
+                insert_pos = random.randint(0, len(queue))
+                queue.insert(insert_pos, new_id)
+                st.session_state["random_queue"] = queue
+
+    return inserted, None
+
+
+def delete_flashcard_from_db(supabase: Client, card_id: int) -> str | None:
+    try:
+        supabase.table("flashcards").delete().eq("id", card_id).execute()
+    except Exception as exc:
+        return f"문제 삭제에 실패했습니다: {exc}"
+
+    st.session_state.setdefault("hints_cache", {}).pop(card_id, None)
+    st.session_state.setdefault("mnemonic_cache", {}).pop(card_id, None)
+    if isinstance(st.session_state.get("random_queue"), list):
+        st.session_state["random_queue"] = [
+            cid for cid in st.session_state["random_queue"] if cid != card_id
+        ]
+    if isinstance(st.session_state.get("deck_play_ids"), list):
+        st.session_state["deck_play_ids"] = [
+            cid for cid in st.session_state["deck_play_ids"] if cid != card_id
+        ]
+    stop_deck_autoplay()
+    load_cards.clear()
+    return None
+
+
 def reset_card_view_state() -> None:
     st.session_state["show_answer"] = False
     st.session_state["hint_level"] = 0
@@ -519,6 +608,8 @@ def reset_card_view_state() -> None:
     st.session_state["edit_mnemonic_open"] = False
     st.session_state["mnemonic_save_success"] = False
     st.session_state["mnemonic_delete_success"] = False
+    st.session_state["edit_card_open"] = False
+    st.session_state["delete_card_confirm_open"] = False
     st.session_state["auto_speak_payload"] = None
     st.session_state["db_save_warning"] = None
 
@@ -1507,12 +1598,16 @@ def main():
     st.session_state.setdefault("random_queue", [])
     st.session_state.setdefault("random_queue_scope", None)
     st.session_state.setdefault("random_queue_round_notice", False)
+    st.session_state.setdefault("edit_card_open", False)
+    st.session_state.setdefault("delete_card_confirm_open", False)
+    st.session_state.setdefault("card_crud_success", None)
+    st.session_state.setdefault("card_crud_error", None)
 
     supabase = init_supabase()
-    all_cards = load_cards(supabase)
-
-    if not all_cards:
-        st.warning("Supabase `flashcards` 테이블에 문항이 없습니다. CSV 업로드를 먼저 확인해 주세요.")
+    try:
+        all_cards = load_cards(supabase)
+    except Exception as exc:
+        st.error(f"Supabase `flashcards` 데이터를 불러오지 못했습니다: {exc}")
         return
 
     # 상단 지표 가로 1줄 3열 고정 (모바일 갤럭시 S25+ 최적화)
@@ -1541,8 +1636,70 @@ def main():
         unsafe_allow_html=True,
     )
 
-    # 덱 다중 선택 (임시 선택 후 '✅ 선택한 덱 적용' 버튼으로만 활성 필터 반영)
     deck_options = sorted({c["deck_name"] for c in all_cards if c.get("deck_name")})
+
+    # 새 문제 추가 (접이식 관리 패널 — 빈 테이블에서도 추가 가능)
+    with st.expander("➕ 새 문제 추가", expanded=False):
+        with st.form("add_flashcard_form", clear_on_submit=True):
+            existing_choices = ["(새 덱 이름 직접 입력)"] + deck_options
+            default_idx = 0
+            if st.session_state["active_decks"]:
+                first_active = st.session_state["active_decks"][0]
+                if first_active in deck_options:
+                    default_idx = existing_choices.index(first_active)
+            elif deck_options:
+                default_idx = 1
+
+            chosen_deck = st.selectbox(
+                "기존 덱 선택",
+                options=existing_choices,
+                index=default_idx,
+            )
+            custom_deck = st.text_input(
+                "새 덱 이름 직접 입력 (입력 시 우선 적용)",
+                placeholder="새 덱 이름을 입력하거나 비워 두면 위 선택 덱 사용",
+            )
+            new_question = st.text_area(
+                "문제 (question)",
+                height=90,
+                placeholder="추가할 문제를 입력하세요",
+            )
+            new_answer = st.text_area(
+                "정답 (answer)",
+                height=120,
+                placeholder="추가할 정답을 입력하세요",
+            )
+            submitted_add = st.form_submit_button("💾 문제 추가")
+
+        if submitted_add:
+            target_deck = custom_deck.strip() or (
+                "" if chosen_deck == "(새 덱 이름 직접 입력)" else chosen_deck
+            )
+            q_clean = new_question.strip()
+            a_clean = new_answer.strip()
+            if not target_deck or not q_clean or not a_clean:
+                st.warning("덱 이름, 문제, 정답을 모두 입력해 주세요.")
+            else:
+                inserted, add_err = insert_flashcard_in_db(supabase, target_deck, q_clean, a_clean)
+                if add_err:
+                    st.error(add_err)
+                else:
+                    st.session_state["card_crud_success"] = (
+                        f"✅ 새 문제를 '{target_deck}' 덱에 추가했습니다."
+                    )
+                    st.session_state["card_crud_error"] = None
+                    st.rerun()
+
+    if st.session_state.get("card_crud_success"):
+        st.success(st.session_state.pop("card_crud_success"))
+    if st.session_state.get("card_crud_error"):
+        st.error(st.session_state.pop("card_crud_error"))
+
+    if not all_cards:
+        st.warning("Supabase `flashcards` 테이블에 문항이 없습니다. 위 `➕ 새 문제 추가`로 문항을 등록하거나 CSV 업로드를 확인해 주세요.")
+        return
+
+    # 덱 다중 선택 (임시 선택 후 '✅ 선택한 덱 적용' 버튼으로만 활성 필터 반영)
     st.session_state["active_decks"] = [
         d for d in st.session_state["active_decks"] if d in deck_options
     ]
@@ -1847,6 +2004,100 @@ def main():
         st.success("✅ 저장되었습니다")
     if st.session_state.pop("mnemonic_delete_success", False):
         st.info("🗑️ 저장된 암기 비법을 삭제했습니다. 암기 비법을 다시 누르면 새로 생성합니다.")
+
+    # 현재 문제·정답 수정 폼 (열려 있을 때만 표시)
+    if st.session_state["edit_card_open"]:
+        with st.form(key=f"edit_card_form_{card['id']}"):
+            st.markdown("**✏️ 현재 문제·정답 수정**")
+            edit_deck_input = st.text_input(
+                "덱 이름 (deck_name)",
+                value=str(card.get("deck_name", "")),
+                placeholder="덱 이름을 입력하세요",
+            )
+            edit_question_input = st.text_area(
+                "문제 (question)",
+                value=str(card.get("question", "")),
+                height=100,
+                placeholder="문제를 입력하세요",
+            )
+            edit_answer_input = st.text_area(
+                "정답 (answer)",
+                value=str(card.get("answer", "")),
+                height=140,
+                placeholder="정답을 입력하세요",
+            )
+            submitted_card_edit = st.form_submit_button("💾 수정 저장")
+
+        if submitted_card_edit:
+            new_deck = edit_deck_input.strip()
+            new_q = edit_question_input.strip()
+            new_a = edit_answer_input.strip()
+            if not new_deck or not new_q or not new_a:
+                st.warning("덱 이름, 문제, 정답을 모두 입력해 주세요.")
+            else:
+                upd_err = update_flashcard_in_db(supabase, card, new_deck, new_q, new_a)
+                if upd_err:
+                    st.session_state["card_crud_error"] = upd_err
+                else:
+                    st.session_state["edit_card_open"] = False
+                    st.session_state["card_crud_success"] = "✅ 문제와 정답을 수정했습니다."
+                    st.session_state["db_save_warning"] = None
+                st.rerun()
+
+    # 현재 문제 삭제 2단계 확인 패널
+    if st.session_state["delete_card_confirm_open"]:
+        with st.container(border=True):
+            st.warning(
+                "⚠️ 현재 문제를 `public.flashcards`에서 영구 삭제합니다. 삭제된 문제는 되돌릴 수 없습니다."
+            )
+            confirm_del_card = st.checkbox(
+                "정말 이 문제를 삭제하겠습니다.",
+                key=f"confirm_del_card_chk_{card['id']}",
+            )
+            col_dc_exec, col_dc_cancel = st.columns(2)
+            with col_dc_exec:
+                if st.button(
+                    "🗑️ 삭제 확정",
+                    disabled=(not confirm_del_card),
+                    key=f"exec_del_card_{card['id']}",
+                    use_container_width=True,
+                ):
+                    deleted_id = card["id"]
+                    del_err = delete_flashcard_from_db(supabase, deleted_id)
+                    if del_err:
+                        st.session_state["card_crud_error"] = del_err
+                        st.session_state["delete_card_confirm_open"] = False
+                    else:
+                        old_idx = st.session_state["history_index"]
+                        new_history = [
+                            cid for cid in st.session_state["card_history"] if cid != deleted_id
+                        ]
+                        remaining_cards = [c for c in filtered_cards if c["id"] != deleted_id]
+
+                        if not remaining_cards:
+                            st.session_state["card_history"] = []
+                            st.session_state["history_index"] = 0
+                        elif old_idx < len(new_history):
+                            st.session_state["card_history"] = new_history
+                            st.session_state["history_index"] = old_idx
+                        else:
+                            next_card = pick_next_card(remaining_cards, pick_mode, None)
+                            if next_card is not None:
+                                new_history.append(next_card["id"])
+                            st.session_state["card_history"] = new_history
+                            st.session_state["history_index"] = max(0, len(new_history) - 1)
+
+                        reset_card_view_state()
+                        st.session_state["card_crud_success"] = "🗑️ 문제를 삭제하고 다음 문제로 이동했습니다."
+                    st.rerun()
+            with col_dc_cancel:
+                if st.button(
+                    "취소",
+                    key=f"cancel_del_card_{card['id']}",
+                    use_container_width=True,
+                ):
+                    st.session_state["delete_card_confirm_open"] = False
+                    st.rerun()
 
     # 직접 입력 / 수정 폼 (열려 있을 때만 표시)
     if st.session_state["edit_hints_open"]:
@@ -2242,6 +2493,29 @@ def main():
         with col_next:
             if st.button("➡️ 다음 문제", use_container_width=True):
                 advance_to_next_card(filtered_cards, pick_mode, card["id"])
+                st.rerun()
+
+        # 현재 문제 관리 2열 가로 그룹: [✏️ 문제·정답 수정] [🗑️ 문제 삭제]
+        col_ec, col_dc = st.columns(2)
+        with col_ec:
+            if st.button(
+                "✖️ 문제 수정 닫기" if st.session_state["edit_card_open"] else "✏️ 문제·정답 수정",
+                key=f"toggle_edit_card_{card['id']}",
+                use_container_width=True,
+            ):
+                st.session_state["edit_card_open"] = not st.session_state["edit_card_open"]
+                if st.session_state["edit_card_open"]:
+                    st.session_state["delete_card_confirm_open"] = False
+                st.rerun()
+        with col_dc:
+            if st.button(
+                "✖️ 삭제 취소" if st.session_state["delete_card_confirm_open"] else "🗑️ 문제 삭제",
+                key=f"toggle_del_card_{card['id']}",
+                use_container_width=True,
+            ):
+                st.session_state["delete_card_confirm_open"] = not st.session_state["delete_card_confirm_open"]
+                if st.session_state["delete_card_confirm_open"]:
+                    st.session_state["edit_card_open"] = False
                 st.rerun()
 
     with st.expander("로그아웃 / 세션 초기화"):
