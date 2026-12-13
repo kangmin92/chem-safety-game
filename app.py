@@ -2377,83 +2377,50 @@ def main():
                 st.session_state["edit_mnemonic_open"] = not st.session_state["edit_mnemonic_open"]
                 st.rerun()
 
-        # 열린 힌트 / 암기 비법 관리 버튼 (새로 생성 · 저장 삭제)
-        if hints_data and "error" not in hints_data and st.session_state["hint_level"] >= 1:
-            col_rh, col_dh = st.columns(2)
-            with col_rh:
-                if st.button(
-                    "🔄 힌트 새로 생성",
-                    key=f"regen_hints_{card['id']}",
-                    use_container_width=True,
-                ):
-                    with st.spinner("3단계 힌트를 새로 생성하는 중..."):
-                        new_hints = call_gemini_study_aid(
-                            "hints", card["question"], card["answer"], card["deck_name"]
-                        )
-                    st.session_state["hints_data"] = new_hints
-                    if "error" not in new_hints:
-                        st.session_state["hints_source"] = "generated"
-                        st.session_state["db_save_warning"] = save_study_aid_to_db(
-                            supabase, card, "hints", new_hints
-                        )
-                        if st.session_state["hint_level"] < 1:
-                            st.session_state["hint_level"] = 1
-                    st.rerun()
-            with col_dh:
-                if st.button(
-                    "🗑️ 힌트 삭제",
-                    key=f"del_hints_{card['id']}",
-                    use_container_width=True,
-                ):
-                    del_err = delete_study_aid_from_db(supabase, card, "hints")
-                    st.session_state["hints_data"] = None
-                    st.session_state["hints_source"] = None
-                    st.session_state["hint_level"] = 0
-                    st.session_state["edit_hints_open"] = False
-                    if del_err is None:
-                        st.session_state["hints_delete_success"] = True
-                        st.session_state["db_save_warning"] = None
-                    else:
-                        st.session_state["db_save_warning"] = del_err
-                    st.rerun()
-
-        if st.session_state["show_mnemonic"] and mnemonic_data and "error" not in mnemonic_data:
-            col_rm, col_dm = st.columns(2)
-            with col_rm:
-                if st.button(
-                    "🔄 비법 새로 생성",
-                    key=f"regen_mnemonic_{card['id']}",
-                    use_container_width=True,
-                ):
-                    with st.spinner("암기 비법을 새로 생성하는 중..."):
-                        new_mnemonic = call_gemini_study_aid(
-                            "mnemonic", card["question"], card["answer"], card["deck_name"]
-                        )
-                    st.session_state["mnemonic_data"] = new_mnemonic
-                    if "error" not in new_mnemonic:
-                        st.session_state["mnemonic_source"] = "generated"
-                        st.session_state["db_save_warning"] = save_study_aid_to_db(
-                            supabase, card, "mnemonic", new_mnemonic
-                        )
-                    st.session_state["show_mnemonic"] = True
-                    st.rerun()
-            with col_dm:
-                if st.button(
-                    "🗑️ 비법 삭제",
-                    key=f"del_mnemonic_{card['id']}",
-                    use_container_width=True,
-                ):
-                    del_err = delete_study_aid_from_db(supabase, card, "mnemonic")
-                    st.session_state["mnemonic_data"] = None
-                    st.session_state["mnemonic_source"] = None
-                    st.session_state["show_mnemonic"] = False
-                    st.session_state["edit_mnemonic_open"] = False
-                    if del_err is None:
-                        st.session_state["mnemonic_delete_success"] = True
-                        st.session_state["db_save_warning"] = None
-                    else:
-                        st.session_state["db_save_warning"] = del_err
-                    st.rerun()
+        # 힌트 삭제 / 비법 삭제 2열 가로 그룹 (입력/수정 행 바로 아래)
+        has_deletable_hints = bool(saved_hints) or bool(
+            hints_data and "error" not in hints_data and st.session_state["hint_level"] >= 1
+        )
+        has_deletable_mnemonic = bool(saved_mnemonic) or bool(
+            st.session_state["show_mnemonic"] and mnemonic_data and "error" not in mnemonic_data
+        )
+        col_dh, col_dm = st.columns(2)
+        with col_dh:
+            if st.button(
+                "🗑️ 힌트 삭제",
+                key=f"del_hints_{card['id']}",
+                disabled=(not has_deletable_hints),
+                use_container_width=True,
+            ):
+                del_err = delete_study_aid_from_db(supabase, card, "hints")
+                st.session_state["hints_data"] = None
+                st.session_state["hints_source"] = None
+                st.session_state["hint_level"] = 0
+                st.session_state["edit_hints_open"] = False
+                if del_err is None:
+                    st.session_state["hints_delete_success"] = True
+                    st.session_state["db_save_warning"] = None
+                else:
+                    st.session_state["db_save_warning"] = del_err
+                st.rerun()
+        with col_dm:
+            if st.button(
+                "🗑️ 비법 삭제",
+                key=f"del_mnemonic_{card['id']}",
+                disabled=(not has_deletable_mnemonic),
+                use_container_width=True,
+            ):
+                del_err = delete_study_aid_from_db(supabase, card, "mnemonic")
+                st.session_state["mnemonic_data"] = None
+                st.session_state["mnemonic_source"] = None
+                st.session_state["show_mnemonic"] = False
+                st.session_state["edit_mnemonic_open"] = False
+                if del_err is None:
+                    st.session_state["mnemonic_delete_success"] = True
+                    st.session_state["db_save_warning"] = None
+                else:
+                    st.session_state["db_save_warning"] = del_err
+                st.rerun()
 
         # 채점 2열 가로 그룹: [✅ 맞았어요] [❌ 틀렸어요]
         col_ok, col_no = st.columns(2)
