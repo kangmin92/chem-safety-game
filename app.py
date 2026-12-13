@@ -1890,7 +1890,7 @@ def main():
     )
 
     # ==========================================================
-    # 1) 콘텐츠 카드 묶음: [문제] -> [정답] -> [암기 비법] -> [힌트] 연속 배치
+    # 1) 콘텐츠 카드 묶음: [문제] -> [정답] -> [3단계 힌트] -> [암기 비법] 연속 배치
     # ==========================================================
     # [문제] 카드
     st.markdown(
@@ -1926,7 +1926,29 @@ def main():
                 control_id=f"answer-{card['id']}",
             )
 
-    # [암기 비법] 카드 (문제·정답 바로 아래에 이어서 배치)
+    # [3단계 힌트] 카드 (문제·정답 바로 아래에 먼저 표시, 열려 있는 단계만 출력)
+    if hints_data and "error" in hints_data:
+        st.error(hints_data["error"])
+    elif hints_data and st.session_state["hint_level"] >= 1:
+        if st.session_state.get("hints_source") == "saved":
+            st.caption("💾 저장된 힌트를 불러왔습니다. (API 재호출 없음)")
+        elif st.session_state.get("hints_source") == "generated":
+            st.caption("✨ 새로 생성해 `flashcards`에 저장했습니다.")
+        elif st.session_state.get("hints_source") == "manual":
+            st.caption("✏️ 직접 입력·수정한 힌트가 `flashcards`에 저장되었습니다.")
+
+        for lvl in range(1, st.session_state["hint_level"] + 1):
+            hint_val = str(hints_data.get(f"hint{lvl}", "")).strip()
+            if hint_val:
+                st.info(f"**힌트 {lvl}단계:** {hint_val}")
+                if show_individual_tts:
+                    render_tts_button(
+                        label=f"🔊 {lvl}단계 듣기",
+                        text=f"힌트 {lvl}단계. {clean_text_for_tts(hint_val)}",
+                        control_id=f"hint-{card['id']}-{lvl}",
+                    )
+
+    # [암기 비법] 카드 (3단계 힌트 바로 아래에 이어서 배치)
     if st.session_state["show_mnemonic"] and mnemonic_data:
         if "error" in mnemonic_data:
             st.error(mnemonic_data["error"])
@@ -1965,28 +1987,6 @@ def main():
                     text=mnemonic_all_tts,
                     control_id=f"mnemonic-{card['id']}",
                 )
-
-    # [3단계 힌트] 카드 (열려 있는 단계만 표시)
-    if hints_data and "error" in hints_data:
-        st.error(hints_data["error"])
-    elif hints_data and st.session_state["hint_level"] >= 1:
-        if st.session_state.get("hints_source") == "saved":
-            st.caption("💾 저장된 힌트를 불러왔습니다. (API 재호출 없음)")
-        elif st.session_state.get("hints_source") == "generated":
-            st.caption("✨ 새로 생성해 `flashcards`에 저장했습니다.")
-        elif st.session_state.get("hints_source") == "manual":
-            st.caption("✏️ 직접 입력·수정한 힌트가 `flashcards`에 저장되었습니다.")
-
-        for lvl in range(1, st.session_state["hint_level"] + 1):
-            hint_val = str(hints_data.get(f"hint{lvl}", "")).strip()
-            if hint_val:
-                st.info(f"**힌트 {lvl}단계:** {hint_val}")
-                if show_individual_tts:
-                    render_tts_button(
-                        label=f"🔊 {lvl}단계 듣기",
-                        text=f"힌트 {lvl}단계. {clean_text_for_tts(hint_val)}",
-                        control_id=f"hint-{card['id']}-{lvl}",
-                    )
 
     # 화면 연동 TTS 실행기 (문제+정답 / 문제+암기비법 / 선택 덱 전체 듣기 / 정지 동기화)
     render_tts_runner(
