@@ -1097,6 +1097,241 @@ def get_playable_deck_cards(
     return playable, mnemonic_saved_count
 
 
+TTS_SENTENCE_PAUSE_MS = 300
+TTS_SECTION_PAUSE_MS = 700
+TTS_DECK_CARD_PAUSE_MS = 1800
+TTS_DEFAULT_RATE = 1.05
+
+TTS_TERM_REPLACEMENTS: list[tuple[str, str]] = [
+    (r"(?<![A-Za-z])O\s*/\s*X(?![A-Za-z])", "오 엑스"),
+    (r"(?<![A-Za-z])vs\.?(?![A-Za-z])", " 대 "),
+    (r"mg\s*/\s*m(?:3|³)", " 세제곱미터당 미리그램"),
+    (r"㎎\s*/\s*㎥", " 세제곱미터당 미리그램"),
+    (r"(?:°\s*C|℃)", " 도씨"),
+    (r"(?<![A-Za-z])PSM(?![A-Za-z])", " 피 에스 엠 "),
+    (r"(?<![A-Za-z])HAZOP(?![A-Za-z])", " 해즈업 "),
+    (r"(?<![A-Za-z])LOPA(?![A-Za-z])", " 로파 "),
+    (r"(?<![A-Za-z])FTA(?![A-Za-z])", " 에프 티 에이 "),
+    (r"(?<![A-Za-z])ETA(?![A-Za-z])", " 이 티 에이 "),
+    (r"(?<![A-Za-z])MSDS(?![A-Za-z])", " 엠 에스 디 에스 "),
+    (r"(?<![A-Za-z])KOSHA(?![A-Za-z])", " 코샤 "),
+    (r"(?<![A-Za-z])TLV(?![A-Za-z])", " 티 엘 브이 "),
+    (r"(?<![A-Za-z])TWA(?![A-Za-z])", " 티 더블유 에이 "),
+    (r"(?<![A-Za-z])STEL(?![A-Za-z])", " 스텔 "),
+    (r"(?<![A-Za-z])LEL(?![A-Za-z])", " 엘 이 엘 "),
+    (r"(?<![A-Za-z])UEL(?![A-Za-z])", " 유 이 엘 "),
+    (r"(?<![A-Za-z])ppm(?![A-Za-z])", " 피피엠 "),
+]
+
+
+def _clean_tts_preserve_breaks(text: str) -> str:
+    """화면 원본은 건드리지 않고 TTS 발음 전용으로 HTML·기호·화공안전 약어를 정제(줄바꿈 유지)."""
+    if not text:
+        return ""
+    cleaned = str(text)
+    # 1) HTML 줄바꿈·블록 태그를 줄바꿈으로 변환 후 모든 HTML 태그 제거
+    cleaned = re.sub(r"<br\s*/?>", "\n", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"</?(div|p|li|ul|ol|tr|td|th|h[1-6])\b[^>]*>", "\n", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"<[^>]+>", "", cleaned)
+    cleaned = html.unescape(cleaned).replace("\xa0", " ")
+
+    # 2) 마크다운 링크 [텍스트](URL) -> 텍스트, 수평선(---, ***) 제거
+    cleaned = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", cleaned)
+    cleaned = re.sub(r"(?m)^\s*[-*_]{3,}\s*$", "", cleaned)
+
+    # 3) 숫자 범위 물결표(~, ～) 및 화살표(→, ->) 자연어 치환
+    cleaned = re.sub(
+        r"(\d+(?:\.\d+)?\s*(?:%|°\s*C|℃)?)\s*[~～]\s*(\d+(?:\.\d+)?)",
+        r"\1 내지 \2",
+        cleaned,
+    )
+    cleaned = re.sub(r"(?:→|⇒|->)", " 에서 ", cleaned)
+
+    # 4) 화공안전·법령 약어 및 단위 발음 치환
+    for pattern, repl in TTS_TERM_REPLACEMENTS:
+        cleaned = re.sub(pattern, repl, cleaned, flags=re.IGNORECASE)
+
+    # 5) 초성 힌트 자음 연타(예: ㅇㅊ·ㄴㅊ, ㄱㅈㅅ)를 자연스러운 안내어로 정리
+    cleaned = re.sub(
+        r"(?<![가-힣])[ㄱ-ㅎ](?:[\s·•,./-]*[ㄱ-ㅎ])+(?![가-힣])",
+        " 초성 힌트 ",
+        cleaned,
+    )
+    cleaned = re.sub(r"초성\s*힌트(?:\s*[,·]?\s*초성\s*힌트)+", "초성 힌트", cleaned)
+    cleaned = re.sub(r"초성\s*[:：]?\s*초성\s*힌트", "초성 힌트", cleaned)
+
+    # 6) 괄호·슬래시 자연스럽게 풀기 및 마크다운/장식 기호 제거
+    cleaned = re.sub(r"\(\s*\)", " ", cleaned)
+    cleaned = re.sub(r"\(([^()]+)\)", r", \1, ", cleaned)
+    cleaned = re.sub(r"\s*/\s*", ", ", cleaned)
+    cleaned = re.sub(r"[#*_~～`>|•·▪▫▶▷◆◇■□○●※\[\]{}]", " ", cleaned)
+    cleaned = re.sub(r"-+", " ", cleaned)
+
+    # 7) 줄 단위로 공백·중복 쉼표·중복 초성 안내 정리 (줄바꿈과 세미콜론·문장부호는 분할용으로 보존)
+    normalized_lines = []
+    for line in cleaned.splitlines():
+        line = re.sub(r"[ \t]+", " ", line).strip()
+        line = re.sub(r"\s+,", ",", line)
+        line = re.sub(r",\s*,+", ", ", line)
+        line = re.sub(r"초성\s*힌트(?:\s*[,·]?\s*초성\s*힌트)+", "초성 힌트", line)
+        line = re.sub(r"^[,.\s]+", "", line)
+        line = re.sub(r",\s*([.!?;])", r"\1", line)
+        line = line.rstrip(",").strip()
+        if line:
+            normalized_lines.append(line)
+    return "\n".join(normalized_lines)
+
+
+def clean_text_for_tts(text: str) -> str:
+    """정제된 단일 문자열 반환(존재 여부 확인 및 요약용)."""
+    lines = [ln for ln in _clean_tts_preserve_breaks(text).splitlines() if ln]
+    joined = ". ".join(lines)
+    joined = re.sub(r"([.!?])\s*\.", r"\1", joined)
+    return re.sub(r"\s+", " ", joined).strip()
+
+
+def split_tts_sentences(text: str, max_len: int = 140) -> list[str]:
+    """TTS 정제 후 마침표·느낌표·물음표·줄바꿈·세미콜론 기준으로 자연스럽게 문장 분할."""
+    prepared = _clean_tts_preserve_breaks(text)
+    if not prepared:
+        return []
+
+    sentences: list[str] = []
+    for raw_line in prepared.splitlines():
+        # 세미콜론(;) 및 문장 종결 부호(. ! ?) 뒤 공백 기준으로 분리 (소수점 0.3 등은 유지)
+        for semi_part in re.split(r"\s*;\s*", raw_line):
+            semi_part = semi_part.strip()
+            if not semi_part:
+                continue
+            for sent in re.split(r"(?<=[.!?])\s+", semi_part):
+                sent = re.sub(r"\s+", " ", sent).strip(" ,")
+                if not sent:
+                    continue
+                if len(sent) <= max_len:
+                    sentences.append(sent)
+                else:
+                    # 지나치게 긴 절은 쉼표 기준으로 호흡 분할
+                    buf = ""
+                    for clause in re.split(r",\s+", sent):
+                        clause = clause.strip()
+                        if not clause:
+                            continue
+                        if buf and len(buf) + 2 + len(clause) > max_len:
+                            sentences.append(buf)
+                            buf = clause
+                        else:
+                            buf = f"{buf}, {clause}" if buf else clause
+                    if buf:
+                        sentences.append(buf)
+    return sentences
+
+
+def build_section_tts_segments(
+    raw_text: str,
+    prefix_label: str = "",
+    status: str = "",
+    end_pause_ms: int = 0,
+    sentence_pause_ms: int = TTS_SENTENCE_PAUSE_MS,
+) -> list[dict]:
+    """단일 섹션 텍스트를 문장 단위 TTS 세그먼트 리스트로 변환."""
+    sentences = split_tts_sentences(raw_text)
+    if not sentences:
+        return []
+
+    segments: list[dict] = []
+    if prefix_label:
+        segments.append(
+            {
+                "text": prefix_label,
+                "pause_after_ms": sentence_pause_ms,
+                "status": status,
+            }
+        )
+
+    for idx, sent in enumerate(sentences):
+        is_last = idx == len(sentences) - 1
+        segments.append(
+            {
+                "text": sent,
+                "pause_after_ms": end_pause_ms if is_last else sentence_pause_ms,
+                "status": status,
+            }
+        )
+    return segments
+
+
+def build_hints_tts_text(hints_data: dict | None, max_level: int | None = None) -> str:
+    if not hints_data or "error" in hints_data:
+        return ""
+    limit = 3 if max_level is None else min(3, max(0, int(max_level)))
+    parts = []
+    for lvl in range(1, limit + 1):
+        val = clean_text_for_tts(hints_data.get(f"hint{lvl}", ""))
+        if val:
+            parts.append(f"힌트 {lvl}단계. {val}")
+    return ". ".join(parts)
+
+
+def build_mnemonic_tts_segments(
+    mnemonic_data: dict | None,
+    status: str = "",
+    end_pause_ms: int = 0,
+) -> list[dict]:
+    """암기 비법을 '암기 비법.' -> 본문 -> '핵심 포인트.' -> 항목들 -> '스스로 점검.' -> 질문 순으로 구성."""
+    if not mnemonic_data or "error" in mnemonic_data:
+        return []
+
+    sections: list[tuple[str, list[str]]] = []
+
+    mnemonic_sents = split_tts_sentences(mnemonic_data.get("mnemonic", ""))
+    if mnemonic_sents:
+        sections.append(("암기 비법.", mnemonic_sents))
+
+    points = mnemonic_data.get("key_points", [])
+    point_sents: list[str] = []
+    if isinstance(points, list):
+        for p in points:
+            point_sents.extend(split_tts_sentences(str(p)))
+    elif isinstance(points, str):
+        point_sents.extend(split_tts_sentences(points))
+    if point_sents:
+        sections.append(("핵심 포인트.", point_sents))
+
+    recall_sents = split_tts_sentences(mnemonic_data.get("recall_check", ""))
+    if recall_sents:
+        sections.append(("스스로 점검.", recall_sents))
+
+    segments: list[dict] = []
+    for sec_idx, (label, sents) in enumerate(sections):
+        is_last_sec = sec_idx == len(sections) - 1
+        segments.append(
+            {
+                "text": label,
+                "pause_after_ms": TTS_SENTENCE_PAUSE_MS,
+                "status": status,
+            }
+        )
+        for s_idx, sent in enumerate(sents):
+            is_last_sent = s_idx == len(sents) - 1
+            if is_last_sent:
+                pause_ms = end_pause_ms if is_last_sec else TTS_SECTION_PAUSE_MS
+            else:
+                pause_ms = TTS_SENTENCE_PAUSE_MS
+            segments.append(
+                {
+                    "text": sent,
+                    "pause_after_ms": pause_ms,
+                    "status": status,
+                }
+            )
+    return segments
+
+
+def build_mnemonic_tts_text(mnemonic_data: dict | None) -> str:
+    segs = build_mnemonic_tts_segments(mnemonic_data)
+    return " ".join(s["text"] for s in segs).strip()
+
+
 def sync_card_for_deck_play(
     card: dict,
     mode: str,
@@ -1104,7 +1339,7 @@ def sync_card_for_deck_play(
     total: int,
     reset_history: bool = False,
 ) -> None:
-    """선택 덱 전체 듣기 중 현재 재생 문항에 맞춰 화면 상태(st.session_state)와 TTS 세그먼트를 동기화."""
+    """선택 덱 전체 듣기 중 현재 재생 문항에 맞춰 화면 상태(st.session_state)와 문장 단위 TTS 세그먼트를 동기화."""
     if reset_history or not st.session_state.get("card_history"):
         st.session_state["card_history"] = [card["id"]]
         st.session_state["history_index"] = 0
@@ -1117,39 +1352,52 @@ def sync_card_for_deck_play(
 
     reset_card_view_state()
 
-    q_tts = clean_text_for_tts(card.get("question", ""))
-    a_tts = clean_text_for_tts(card.get("answer", ""))
+    status_q = f"🎧 전체 듣기 ({pos}/{total}문항) · 문제"
+    segments = build_section_tts_segments(
+        card.get("question", ""),
+        prefix_label=f"{pos}번 문제.",
+        status=status_q,
+        end_pause_ms=TTS_SECTION_PAUSE_MS,
+    )
 
+    final_pause = TTS_DECK_CARD_PAUSE_MS if pos < total else 0
     if mode == "문제 + 암기 비법":
         saved_m = get_saved_study_aid(card, "mnemonic")
-        m_tts = build_mnemonic_tts_text(saved_m) if saved_m else ""
-        if saved_m and m_tts:
+        m_segs = (
+            build_mnemonic_tts_segments(
+                saved_m,
+                status=f"🎧 전체 듣기 ({pos}/{total}문항) · 암기 비법",
+                end_pause_ms=final_pause,
+            )
+            if saved_m
+            else []
+        )
+        if saved_m and m_segs:
             st.session_state["mnemonic_data"] = saved_m
             st.session_state["mnemonic_source"] = "saved"
             st.session_state["show_mnemonic"] = True
-            second_text = m_tts
-            second_label = "암기 비법"
+            segments.extend(m_segs)
         else:
             st.session_state["show_answer"] = True
-            second_text = f"정답. {a_tts}"
-            second_label = "정답(암기 비법 미저장)"
+            segments.extend(
+                build_section_tts_segments(
+                    card.get("answer", ""),
+                    prefix_label="정답.",
+                    status=f"🎧 전체 듣기 ({pos}/{total}문항) · 정답(암기 비법 미저장)",
+                    end_pause_ms=final_pause,
+                )
+            )
     else:
         st.session_state["show_answer"] = True
-        second_text = f"정답. {a_tts}"
-        second_label = "정답"
+        segments.extend(
+            build_section_tts_segments(
+                card.get("answer", ""),
+                prefix_label="정답.",
+                status=f"🎧 전체 듣기 ({pos}/{total}문항) · 정답",
+                end_pause_ms=final_pause,
+            )
+        )
 
-    segments = [
-        {
-            "text": f"{pos}번 문제. {q_tts}",
-            "pause_after_ms": 1500,
-            "status": f"🎧 전체 듣기 ({pos}/{total}문항) · 문제",
-        },
-        {
-            "text": second_text,
-            "pause_after_ms": 1800 if pos < total else 0,
-            "status": f"🎧 전체 듣기 ({pos}/{total}문항) · {second_label}",
-        },
-    ]
     on_complete_btn = "⏭️ 다음 문항 바로 듣기" if pos < total else None
     queue_auto_speak(segments, on_complete_button=on_complete_btn)
 
@@ -1177,64 +1425,12 @@ def advance_to_next_card(
         save_study_session_to_db(supabase)
 
 
-def clean_text_for_tts(text: str) -> str:
-    if not text:
-        return ""
-    cleaned = str(text)
-    # 줄바꿈/블록 HTML 태그를 줄바꿈으로 치환 후 나머지 HTML 태그 제거
-    cleaned = re.sub(r"<br\s*/?>", "\n", cleaned, flags=re.IGNORECASE)
-    cleaned = re.sub(r"</?(div|p|li|ul|ol|tr|td|th|h[1-6])\b[^>]*>", "\n", cleaned, flags=re.IGNORECASE)
-    cleaned = re.sub(r"<[^>]+>", "", cleaned)
-    cleaned = html.unescape(cleaned).replace("\xa0", " ")
-    # 마크다운 링크 [텍스트](URL) -> 텍스트
-    cleaned = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", cleaned)
-    # 음성으로 읽히면 어색한 마크다운·장식 기호 제거 (*, #, -, _, ~, `, >, | 등)
-    cleaned = re.sub(r"[#*_~`>|•·▪▫▶▷◆◇■□○●※\[\]{}]", " ", cleaned)
-    cleaned = re.sub(r"-+", " ", cleaned)
-    # 줄 단위로 정리해 항목 간 자연스러운 쉼표/마침표 호흡 부여
-    lines = [re.sub(r"\s+", " ", line).strip() for line in cleaned.splitlines()]
-    lines = [line for line in lines if line]
-    joined = ". ".join(lines)
-    joined = re.sub(r"([.!?])\s*\.", r"\1", joined)
-    return re.sub(r"\s+", " ", joined).strip()
-
-
-def build_hints_tts_text(hints_data: dict | None, max_level: int | None = None) -> str:
-    if not hints_data or "error" in hints_data:
-        return ""
-    limit = 3 if max_level is None else min(3, max(0, int(max_level)))
-    parts = []
-    for lvl in range(1, limit + 1):
-        val = clean_text_for_tts(hints_data.get(f"hint{lvl}", ""))
-        if val:
-            parts.append(f"힌트 {lvl}단계. {val}")
-    return ". ".join(parts)
-
-
-def build_mnemonic_tts_text(mnemonic_data: dict | None) -> str:
-    if not mnemonic_data or "error" in mnemonic_data:
-        return ""
-    parts = []
-    mnemonic_text = clean_text_for_tts(mnemonic_data.get("mnemonic", ""))
-    if mnemonic_text:
-        parts.append(f"암기 비법. {mnemonic_text}")
-
-    points = mnemonic_data.get("key_points", [])
-    if isinstance(points, list):
-        clean_points = [clean_text_for_tts(p) for p in points if clean_text_for_tts(p)]
-    elif isinstance(points, str):
-        p_clean = clean_text_for_tts(points)
-        clean_points = [p_clean] if p_clean else []
-    else:
-        clean_points = []
-    if clean_points:
-        parts.append("핵심 포인트. " + ". ".join(clean_points))
-
-    recall_check = clean_text_for_tts(mnemonic_data.get("recall_check", ""))
-    if recall_check:
-        parts.append(f"스스로 점검. {recall_check}")
-
-    return ". ".join(parts)
+def get_tts_rate() -> float:
+    try:
+        val = float(st.session_state.get("tts_rate", TTS_DEFAULT_RATE))
+    except (TypeError, ValueError):
+        val = TTS_DEFAULT_RATE
+    return max(0.85, min(1.35, val))
 
 
 def build_deck_playlist(
@@ -1242,53 +1438,47 @@ def build_deck_playlist(
     mode: str,
     only_with_mnemonic: bool = False,
 ) -> tuple[list[dict], int, int]:
-    """선택된 덱의 문항들을 순차 TTS 재생 세그먼트 리스트로 구성.
-
-    반환: (segments, playable_card_count, mnemonic_saved_count)
-    """
+    """선택된 덱의 문항들을 문장 단위 순차 TTS 재생 세그먼트 리스트로 구성."""
     segments: list[dict] = []
-    playable_cards: list[tuple[dict, str]] = []
+    playable_cards: list[tuple[dict, list[dict]]] = []
     mnemonic_saved_count = 0
 
     for card in cards:
         saved_m = get_saved_study_aid(card, "mnemonic")
-        m_tts = build_mnemonic_tts_text(saved_m) if saved_m else ""
-        if m_tts:
+        m_segs = build_mnemonic_tts_segments(saved_m) if saved_m else []
+        if m_segs:
             mnemonic_saved_count += 1
         if mode == "문제 + 암기 비법":
-            if m_tts:
-                playable_cards.append((card, m_tts))
+            if m_segs:
+                playable_cards.append((card, m_segs))
             elif not only_with_mnemonic:
-                a_tts = clean_text_for_tts(card.get("answer", ""))
-                fallback = f"정답. {a_tts}" if a_tts else ""
-                if fallback:
-                    playable_cards.append((card, fallback))
+                a_segs = build_section_tts_segments(card.get("answer", ""), prefix_label="정답.")
+                if a_segs:
+                    playable_cards.append((card, a_segs))
         else:
-            a_tts = clean_text_for_tts(card.get("answer", ""))
-            if a_tts:
-                playable_cards.append((card, f"정답. {a_tts}"))
+            a_segs = build_section_tts_segments(card.get("answer", ""), prefix_label="정답.")
+            if a_segs:
+                playable_cards.append((card, a_segs))
 
     total = len(playable_cards)
-    for idx, (card, second_part) in enumerate(playable_cards, start=1):
-        q_tts = clean_text_for_tts(card.get("question", ""))
-        if not q_tts:
-            continue
+    for idx, (card, second_segs) in enumerate(playable_cards, start=1):
         status_q = f"🔊 재생 중 ({idx}/{total}문항) · 문제"
         status_a = f"🔊 재생 중 ({idx}/{total}문항) · {'암기 비법' if mode == '문제 + 암기 비법' else '정답'}"
-        segments.append(
-            {
-                "text": f"{idx}번 문제. {q_tts}",
-                "pause_after_ms": 1500,
-                "status": status_q,
-            }
+        q_segs = build_section_tts_segments(
+            card.get("question", ""),
+            prefix_label=f"{idx}번 문제.",
+            status=status_q,
+            end_pause_ms=TTS_SECTION_PAUSE_MS,
         )
-        segments.append(
-            {
-                "text": second_part,
-                "pause_after_ms": 1800 if idx < total else 0,
-                "status": status_a,
-            }
-        )
+        if not q_segs:
+            continue
+        segments.extend(q_segs)
+        for s_idx, seg in enumerate(second_segs):
+            seg_copy = dict(seg)
+            seg_copy["status"] = status_a
+            if s_idx == len(second_segs) - 1:
+                seg_copy["pause_after_ms"] = TTS_DECK_CARD_PAUSE_MS if idx < total else 0
+            segments.append(seg_copy)
 
     return segments, total, mnemonic_saved_count
 
@@ -1299,10 +1489,12 @@ def render_tts_bar(
     layout: str = "play_stop",
     status_idle: str = "",
     auto_play_segments: list[dict] | None = None,
+    rate: float | None = None,
 ) -> None:
     if not buttons:
         return
 
+    tts_rate = get_tts_rate() if rate is None else max(0.85, min(1.35, float(rate)))
     safe_id = html.escape(control_id)
     btn_html_parts = []
     for idx, btn in enumerate(buttons):
@@ -1533,15 +1725,21 @@ def render_tts_bar(
           function pickKoreanVoice(synth) {{
             try {{
               const voices = synth.getVoices ? synth.getVoices() : [];
-              return (
-                voices.find(v => v.lang && v.lang.toLowerCase() === "ko-kr") ||
-                voices.find(v => v.lang && v.lang.toLowerCase().startsWith("ko")) ||
-                null
-              );
+              const koKr = voices.filter(v => v.lang && v.lang.toLowerCase() === "ko-kr");
+              const preferredNames = ["natural", "google", "samsung", "sunhi", "injoon", "yuna", "heami", "sora"];
+              const best = koKr.find(v => {{
+                const name = (v.name || "").toLowerCase();
+                return preferredNames.some(k => name.includes(k));
+              }});
+              if (best) return best;
+              if (koKr.length > 0) return koKr[0];
+              return voices.find(v => v.lang && v.lang.toLowerCase().startsWith("ko")) || null;
             }} catch (e) {{
               return null;
             }}
           }}
+
+          const TTS_RATE = {tts_rate:.2f};
 
           function speakSegments(segments) {{
             const synth = getSynth();
@@ -1556,11 +1754,12 @@ def render_tts_bar(
             const queue = [];
 
             for (const seg of (segments || [])) {{
-              const chunks = splitIntoChunks(seg.text || "", 180);
+              const chunks = splitIntoChunks(seg.text || "", 150);
               chunks.forEach((chunk, idx) => {{
+                const isLastChunk = idx === chunks.length - 1;
                 queue.push({{
                   text: chunk,
-                  pauseAfter: idx === chunks.length - 1 ? (seg.pause_after_ms || 0) : 0,
+                  pauseAfter: isLastChunk ? (seg.pause_after_ms || 0) : 280,
                   status: seg.status || "",
                 }});
               }});
@@ -1568,7 +1767,7 @@ def render_tts_bar(
 
             if (queue.length === 0) return;
 
-            const voice = pickKoreanVoice(synth);
+            let voice = pickKoreanVoice(synth);
 
             function playIndex(idx) {{
               if (state.token !== myToken) return;
@@ -1581,8 +1780,9 @@ def render_tts_bar(
 
               const utter = new UtterCtor(item.text);
               utter.lang = "ko-KR";
-              utter.rate = 1.0;
+              utter.rate = TTS_RATE;
               utter.pitch = 1.0;
+              if (!voice) voice = pickKoreanVoice(synth);
               if (voice) utter.voice = voice;
 
               state.utterances.push(utter);
@@ -1624,7 +1824,12 @@ def render_tts_bar(
 
           try {{
             const s = getSynth();
-            if (s && s.getVoices) s.getVoices();
+            if (s && s.getVoices) {{
+              s.getVoices();
+              if ("onvoiceschanged" in s) {{
+                s.onvoiceschanged = () => s.getVoices();
+              }}
+            }}
           }} catch (e) {{}}
 
           const root = document.getElementById("tts-{safe_id}");
@@ -1653,9 +1858,19 @@ def render_tts_bar(
     components.html(component_html, height=height, scrolling=False)
 
 
-def render_tts_button(label: str, text: str, control_id: str) -> None:
-    cleaned = clean_text_for_tts(text)
-    if not cleaned:
+def render_tts_button(
+    label: str,
+    text: str = "",
+    control_id: str = "",
+    prefix_label: str = "",
+    segments: list[dict] | None = None,
+) -> None:
+    segs = (
+        segments
+        if segments is not None
+        else build_section_tts_segments(text, prefix_label=prefix_label, end_pause_ms=0)
+    )
+    if not segs:
         return
     render_tts_bar(
         buttons=[
@@ -1663,7 +1878,7 @@ def render_tts_button(label: str, text: str, control_id: str) -> None:
                 "label": label,
                 "action": "speak",
                 "variant": "play",
-                "segments": [{"text": cleaned, "pause_after_ms": 0}],
+                "segments": segs,
             },
             {
                 "label": "⏹️ 정지",
@@ -1676,11 +1891,12 @@ def render_tts_button(label: str, text: str, control_id: str) -> None:
     )
 
 
-def render_tts_runner(payload: dict | None, stop_seq: int) -> None:
+def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = None) -> None:
     """화면 상태와 동기화된 TTS 자동 재생 및 정지 실행기."""
     if payload is None and stop_seq <= 0:
         return
 
+    tts_rate = get_tts_rate() if rate is None else max(0.85, min(1.35, float(rate)))
     payload_json = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
     has_payload = payload is not None
     height = 46 if has_payload else 0
@@ -1858,15 +2074,21 @@ def render_tts_runner(payload: dict | None, stop_seq: int) -> None:
           function pickKoreanVoice(synth) {{
             try {{
               const voices = synth.getVoices ? synth.getVoices() : [];
-              return (
-                voices.find(v => v.lang && v.lang.toLowerCase() === "ko-kr") ||
-                voices.find(v => v.lang && v.lang.toLowerCase().startsWith("ko")) ||
-                null
-              );
+              const koKr = voices.filter(v => v.lang && v.lang.toLowerCase() === "ko-kr");
+              const preferredNames = ["natural", "google", "samsung", "sunhi", "injoon", "yuna", "heami", "sora"];
+              const best = koKr.find(v => {{
+                const name = (v.name || "").toLowerCase();
+                return preferredNames.some(k => name.includes(k));
+              }});
+              if (best) return best;
+              if (koKr.length > 0) return koKr[0];
+              return voices.find(v => v.lang && v.lang.toLowerCase().startsWith("ko")) || null;
             }} catch (e) {{
               return null;
             }}
           }}
+
+          const TTS_RATE = {tts_rate:.2f};
 
           function clickParentButtonByLabel(labelText) {{
             if (!labelText) return false;
@@ -1898,11 +2120,12 @@ def render_tts_runner(payload: dict | None, stop_seq: int) -> None:
             const queue = [];
 
             for (const seg of (payload.segments || [])) {{
-              const chunks = splitIntoChunks(seg.text || "", 180);
+              const chunks = splitIntoChunks(seg.text || "", 150);
               chunks.forEach((chunk, idx) => {{
+                const isLastChunk = idx === chunks.length - 1;
                 queue.push({{
                   text: chunk,
-                  pauseAfter: idx === chunks.length - 1 ? (seg.pause_after_ms || 0) : 0,
+                  pauseAfter: isLastChunk ? (seg.pause_after_ms || 0) : 280,
                   status: seg.status || "",
                 }});
               }});
@@ -1910,7 +2133,7 @@ def render_tts_runner(payload: dict | None, stop_seq: int) -> None:
 
             if (queue.length === 0) return;
 
-            const voice = pickKoreanVoice(synth);
+            let voice = pickKoreanVoice(synth);
 
             function finishSequence(finalPauseMs) {{
               if (state.token !== myToken) return;
@@ -1941,8 +2164,9 @@ def render_tts_runner(payload: dict | None, stop_seq: int) -> None:
 
               const utter = new UtterCtor(item.text);
               utter.lang = "ko-KR";
-              utter.rate = 1.0;
+              utter.rate = TTS_RATE;
               utter.pitch = 1.0;
+              if (!voice) voice = pickKoreanVoice(synth);
               if (voice) utter.voice = voice;
 
               state.utterances.push(utter);
@@ -1987,6 +2211,15 @@ def render_tts_runner(payload: dict | None, stop_seq: int) -> None:
           }}
 
           const state = getState();
+          try {{
+            const s = getSynth();
+            if (s && s.getVoices) {{
+              s.getVoices();
+              if ("onvoiceschanged" in s) {{
+                s.onvoiceschanged = () => s.getVoices();
+              }}
+            }}
+          }} catch (e) {{}}
           if (STATUS_EL) {{
             state.statusListeners.push(setStatus);
           }}
@@ -2040,6 +2273,7 @@ def main():
     st.session_state.setdefault("deck_play_ids", [])
     st.session_state.setdefault("deck_play_idx", 0)
     st.session_state.setdefault("deck_play_mode", "문제 + 정답")
+    st.session_state.setdefault("tts_rate", TTS_DEFAULT_RATE)
     st.session_state.setdefault("hints_cache", {})
     st.session_state.setdefault("mnemonic_cache", {})
     st.session_state.setdefault("db_save_warning", None)
@@ -2318,6 +2552,13 @@ def main():
                 st.session_state["deck_play_active"] = False
 
         st.markdown("---")
+        st.slider(
+            "🗣️ 음성 읽기 속도 (배속)",
+            min_value=0.85,
+            max_value=1.35,
+            step=0.05,
+            key="tts_rate",
+        )
         show_individual_tts = st.toggle(
             "🔊 개별 듣기 버튼 보기 (문제·정답·힌트·비법)",
             value=False,
@@ -2334,9 +2575,7 @@ def main():
     hints_data = st.session_state.get("hints_data")
     mnemonic_data = st.session_state.get("mnemonic_data")
 
-    question_tts = clean_text_for_tts(card["question"])
-    answer_tts = clean_text_for_tts(card["answer"])
-    mnemonic_all_tts = build_mnemonic_tts_text(mnemonic_data)
+    mnemonic_tts_segments = build_mnemonic_tts_segments(mnemonic_data)
 
     # ==========================================================
     # 1) 콘텐츠 카드 묶음: [문제] -> [정답] -> [3단계 힌트] -> [암기 비법] 연속 배치
@@ -2360,7 +2599,8 @@ def main():
     if show_individual_tts:
         render_tts_button(
             label="🔊 문제 듣기",
-            text=f"문제. {question_tts}",
+            text=card["question"],
+            prefix_label="문제.",
             control_id=f"question-{card['id']}",
         )
 
@@ -2379,7 +2619,8 @@ def main():
         if show_individual_tts:
             render_tts_button(
                 label="🔊 정답 듣기",
-                text=f"정답. {answer_tts}",
+                text=card["answer"],
+                prefix_label="정답.",
                 control_id=f"answer-{card['id']}",
             )
 
@@ -2410,7 +2651,8 @@ def main():
                 if show_individual_tts:
                     render_tts_button(
                         label=f"🔊 {lvl}단계 듣기",
-                        text=f"힌트 {lvl}단계. {clean_text_for_tts(hint_val)}",
+                        text=hint_val,
+                        prefix_label=f"힌트 {lvl}단계.",
                         control_id=f"hint-{card['id']}-{lvl}",
                     )
 
@@ -2447,10 +2689,10 @@ def main():
                 if recall_check:
                     st.markdown("**스스로 점검**")
                     st.markdown(recall_check)
-            if show_individual_tts and mnemonic_all_tts:
+            if show_individual_tts and mnemonic_tts_segments:
                 render_tts_button(
                     label="🔊 암기 비법 듣기",
-                    text=mnemonic_all_tts,
+                    segments=mnemonic_tts_segments,
                     control_id=f"mnemonic-{card['id']}",
                 )
 
@@ -2693,20 +2935,18 @@ def main():
             if st.button("🔊 문제 + 정답", key=f"btn_qa_tts_{card['id']}", use_container_width=True):
                 st.session_state["deck_play_active"] = False
                 st.session_state["show_answer"] = True
-                queue_auto_speak(
-                    [
-                        {
-                            "text": f"문제. {question_tts}",
-                            "pause_after_ms": 1500,
-                            "status": "🔊 문제 읽는 중...",
-                        },
-                        {
-                            "text": f"정답. {answer_tts}",
-                            "pause_after_ms": 0,
-                            "status": "🔊 정답 읽는 중...",
-                        },
-                    ]
+                qa_segments = build_section_tts_segments(
+                    card["question"],
+                    prefix_label="문제.",
+                    status="🔊 문제 읽는 중...",
+                    end_pause_ms=TTS_SECTION_PAUSE_MS,
+                ) + build_section_tts_segments(
+                    card["answer"],
+                    prefix_label="정답.",
+                    status="🔊 정답 읽는 중...",
+                    end_pause_ms=0,
                 )
+                queue_auto_speak(qa_segments)
                 st.rerun()
         with col_qm:
             if st.button("🔊 문제 + 암기 비법", key=f"btn_qm_tts_{card['id']}", use_container_width=True):
@@ -2739,22 +2979,22 @@ def main():
 
                 st.session_state["show_mnemonic"] = True
                 if current_m and "error" not in current_m:
-                    m_tts = build_mnemonic_tts_text(current_m)
-                    if m_tts:
-                        queue_auto_speak(
-                            [
-                                {
-                                    "text": f"문제. {question_tts}",
-                                    "pause_after_ms": 1500,
-                                    "status": "🔊 문제 읽는 중...",
-                                },
-                                {
-                                    "text": m_tts,
-                                    "pause_after_ms": 0,
-                                    "status": "🔊 암기 비법 읽는 중...",
-                                },
-                            ]
+                    m_segs = build_mnemonic_tts_segments(
+                        current_m,
+                        status="🔊 암기 비법 읽는 중...",
+                        end_pause_ms=0,
+                    )
+                    if m_segs:
+                        qm_segments = (
+                            build_section_tts_segments(
+                                card["question"],
+                                prefix_label="문제.",
+                                status="🔊 문제 읽는 중...",
+                                end_pause_ms=TTS_SECTION_PAUSE_MS,
+                            )
+                            + m_segs
                         )
+                        queue_auto_speak(qm_segments)
                 st.rerun()
 
         # 학습 도우미 2열 가로 그룹: [💡 힌트 보기] [🧠 암기 비법]
