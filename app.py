@@ -280,20 +280,135 @@ st.markdown(
         border-color: #E2E8F0 !important;
         box-shadow: none !important;
     }
-    /* 활성 덱 전체 듣기 컨트롤 배너 */
-    .playlist-banner {
+    /* 덱 전체 듣기 실시간 상태 배너 (모바일 2줄 이내 간결 구성) */
+    @keyframes plPulse {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.4; transform: scale(0.82); }
+    }
+    .playlist-status-banner {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        border-radius: 12px;
+        padding: 9px 12px;
+        margin: 4px 0 8px 0;
+        box-sizing: border-box;
+        transition: background-color 0.18s ease, border-color 0.18s ease;
+    }
+    .playlist-status-banner.is-playing {
+        background-color: #EFF6FF;
+        border: 1px solid #93C5FD;
+        border-left: 4px solid #2563EB;
+    }
+    .playlist-status-banner.is-waiting {
+        background-color: #FFFBEB;
+        border: 1px solid #FCD34D;
+        border-left: 4px solid #D97706;
+    }
+    .playlist-status-banner.is-stopped,
+    .playlist-status-banner.is-idle {
+        background-color: #F8FAFC;
+        border: 1px solid #CBD5E1;
+        border-left: 4px solid #94A3B8;
+    }
+    .playlist-status-banner.is-done {
+        background-color: #F0FDF4;
+        border: 1px solid #86EFAC;
+        border-left: 4px solid #16A34A;
+    }
+    .pl-row-top,
+    .pl-row-bottom {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        background-color: #EFF6FF;
-        border: 1px solid #BFDBFE;
-        border-radius: 12px;
-        padding: 8px 12px;
-        margin: 4px 0 8px 0;
+        min-width: 0;
+    }
+    .pl-state-wrap {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        overflow: hidden;
+    }
+    .pl-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        flex: 0 0 auto;
+        background-color: #94A3B8;
+    }
+    .playlist-status-banner.is-playing .pl-dot {
+        background-color: #2563EB;
+        animation: plPulse 1.3s ease-in-out infinite;
+    }
+    .playlist-status-banner.is-waiting .pl-dot {
+        background-color: #D97706;
+        animation: plPulse 1s ease-in-out infinite;
+    }
+    .playlist-status-banner.is-done .pl-dot {
+        background-color: #16A34A;
+    }
+    .pl-state-text {
         font-size: 0.84rem;
-        font-weight: 600;
+        font-weight: 700;
+        color: #1E293B;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .playlist-status-banner.is-playing .pl-state-text { color: #1D4ED8; }
+    .playlist-status-banner.is-waiting .pl-state-text { color: #B45309; }
+    .playlist-status-banner.is-done .pl-state-text { color: #15803D; }
+    .playlist-status-banner.is-stopped .pl-state-text,
+    .playlist-status-banner.is-idle .pl-state-text { color: #475569; }
+    .pl-counter {
+        flex: 0 0 auto;
+        font-size: 0.78rem;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background-color: rgba(255, 255, 255, 0.85);
+        border: 1px solid #CBD5E1;
+        color: #1E293B;
+        white-space: nowrap;
+    }
+    .playlist-status-banner.is-playing .pl-counter {
+        border-color: #BFDBFE;
         color: #1D4ED8;
+    }
+    .pl-segment {
+        flex: 0 0 auto;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #1E40AF;
+        background-color: rgba(37, 99, 235, 0.1);
+        padding: 2px 8px;
+        border-radius: 6px;
+        white-space: nowrap;
+    }
+    .playlist-status-banner.is-waiting .pl-segment {
+        color: #92400E;
+        background-color: rgba(217, 119, 6, 0.14);
+    }
+    .playlist-status-banner.is-stopped .pl-segment,
+    .playlist-status-banner.is-idle .pl-segment {
+        color: #475569;
+        background-color: #E2E8F0;
+    }
+    .playlist-status-banner.is-done .pl-segment {
+        color: #166534;
+        background-color: rgba(22, 163, 74, 0.14);
+    }
+    .pl-meta {
+        font-size: 0.77rem;
+        font-weight: 500;
+        color: #64748B;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+        text-align: right;
     }
     /* 퀴즈 액션 버튼 영역 전용: 좌/우 열 동일 너비(width: 100%), 왼쪽 열 유지, 오른쪽 열 우측 정렬 */
     .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"],
@@ -365,7 +480,7 @@ st.markdown(
         background-color: #FFE4E6 !important;
         border-color: #E11D48 !important;
     }
-    /* 3) 듣기·재생 및 탐색 액션: 은은한 뉴트럴 카드형 버튼 */
+    /* 3) 듣기·재생 및 탐색 액션: 은은한 뉴트럴 카드형 버튼 + 재생 중 활성/정지 강조 */
     [class*="st-key-btn_qa_tts_"] button,
     [class*="st-key-btn_qm_tts_"] button,
     .st-key-btn_deck_play_start button,
@@ -374,17 +489,36 @@ st.markdown(
         color: #0F172A !important;
         border: 1px solid #CBD5E1 !important;
     }
-    .st-key-btn_deck_play_stop button,
-    .st-key-btn_playlist_stop button {
+    .st-key-btn_deck_play_start_active button,
+    .st-key-btn_deck_play_start_active button:disabled {
+        opacity: 1 !important;
+        background-color: #DBEAFE !important;
+        color: #1D4ED8 !important;
+        border: 1.5px solid #3B82F6 !important;
+        box-shadow: 0 1px 4px rgba(37, 99, 235, 0.16) !important;
+        cursor: default !important;
+    }
+    .st-key-btn_deck_play_stop button {
         background-color: #F8FAFC !important;
         color: #475569 !important;
         border: 1px solid #CBD5E1 !important;
     }
-    .st-key-btn_deck_play_stop button:hover:not(:disabled),
-    .st-key-btn_playlist_stop button:hover:not(:disabled) {
+    .st-key-btn_deck_play_stop button:hover:not(:disabled) {
         background-color: #FEF2F2 !important;
         color: #DC2626 !important;
         border-color: #FCA5A5 !important;
+    }
+    .st-key-btn_deck_play_stop_active button,
+    .st-key-btn_playlist_stop button {
+        background-color: #DC2626 !important;
+        color: #FFFFFF !important;
+        border: 1px solid #DC2626 !important;
+        box-shadow: 0 2px 6px rgba(220, 38, 38, 0.24) !important;
+    }
+    .st-key-btn_deck_play_stop_active button:hover:not(:disabled),
+    .st-key-btn_playlist_stop button:hover:not(:disabled) {
+        background-color: #B91C1C !important;
+        border-color: #B91C1C !important;
     }
     /* 4) 관리·편집 액션 (차분한 뉴트럴 그레이) */
     [class*="st-key-toggle_edit_"] button {
@@ -1064,6 +1198,8 @@ def clear_browser_study_session() -> None:
         "playlist_ids",
         "playlist_index",
         "playlist_mode",
+        "playlist_segment",
+        "playlist_status",
         "current_card_id",
         "deck_tts_mode",
         "hints_cache",
@@ -1108,8 +1244,13 @@ PLAYLIST_MODE_ANSWER_SOLUTION = "정답 + 해답"
 PLAYLIST_MODES = [PLAYLIST_MODE_ANSWER_MNEMONIC, PLAYLIST_MODE_ANSWER_SOLUTION]
 
 
-def stop_playlist_autoplay() -> None:
+def stop_playlist_autoplay(reason_segment: str = "정지됨") -> None:
+    was_active = bool(
+        st.session_state.get("playlist_active") or st.session_state.get("auto_speak_payload")
+    )
     st.session_state["playlist_active"] = False
+    st.session_state["playlist_status"] = "stopped" if was_active else st.session_state.get("playlist_status", "idle")
+    st.session_state["playlist_segment"] = reason_segment if was_active else st.session_state.get("playlist_segment", "대기 중")
     st.session_state["auto_speak_payload"] = None
     st.session_state["force_stop_tts_seq"] = st.session_state.get("force_stop_tts_seq", 0) + 1
 
@@ -1118,6 +1259,7 @@ def queue_auto_speak(
     segments: list[dict],
     on_complete_button: str | None = None,
     on_complete_button_key: str | None = None,
+    playlist_meta: dict | None = None,
 ) -> None:
     next_seq = st.session_state.get("auto_speak_seq", 0) + 1
     st.session_state["auto_speak_seq"] = next_seq
@@ -1126,6 +1268,7 @@ def queue_auto_speak(
         "segments": segments,
         "on_complete_button": on_complete_button,
         "on_complete_button_key": on_complete_button_key,
+        "playlist_meta": playlist_meta,
     }
 
 
@@ -1309,6 +1452,7 @@ def build_section_tts_segments(
     raw_text: str,
     prefix_label: str = "",
     status: str = "",
+    segment: str = "",
     end_pause_ms: int = 0,
     sentence_pause_ms: int = TTS_SENTENCE_PAUSE_MS,
 ) -> list[dict]:
@@ -1324,6 +1468,7 @@ def build_section_tts_segments(
                 "text": prefix_label,
                 "pause_after_ms": sentence_pause_ms,
                 "status": status,
+                "segment": segment,
             }
         )
 
@@ -1334,6 +1479,7 @@ def build_section_tts_segments(
                 "text": sent,
                 "pause_after_ms": end_pause_ms if is_last else sentence_pause_ms,
                 "status": status,
+                "segment": segment,
             }
         )
     return segments
@@ -1354,6 +1500,7 @@ def build_hints_tts_text(hints_data: dict | None, max_level: int | None = None) 
 def build_mnemonic_tts_segments(
     mnemonic_data: dict | None,
     status: str = "",
+    segment: str = "암기비법 읽는 중",
     end_pause_ms: int = 0,
 ) -> list[dict]:
     """암기 비법을 '암기 비법.' -> 본문 -> '핵심 포인트.' -> 항목들 -> '스스로 점검.' -> 질문 순으로 구성."""
@@ -1388,6 +1535,7 @@ def build_mnemonic_tts_segments(
                 "text": label,
                 "pause_after_ms": TTS_SENTENCE_PAUSE_MS,
                 "status": status,
+                "segment": segment,
             }
         )
         for s_idx, sent in enumerate(sents):
@@ -1401,6 +1549,7 @@ def build_mnemonic_tts_segments(
                     "text": sent,
                     "pause_after_ms": pause_ms,
                     "status": status,
+                    "segment": segment,
                 }
             )
     return segments
@@ -1424,6 +1573,7 @@ def build_solution_tts_segments(
     card: dict,
     hints_data: dict | None = None,
     status: str = "",
+    segment: str = "해답 읽는 중",
     end_pause_ms: int = 0,
 ) -> list[dict]:
     """'정답 + 해답' 모드의 해답(보충/힌트 fallback) TTS 세그먼트를 생성."""
@@ -1433,6 +1583,7 @@ def build_solution_tts_segments(
             solution_text,
             prefix_label="해답.",
             status=status,
+            segment=segment,
             end_pause_ms=end_pause_ms,
         )
 
@@ -1448,6 +1599,7 @@ def build_solution_tts_segments(
                     "text": "보충 해답.",
                     "pause_after_ms": TTS_SENTENCE_PAUSE_MS,
                     "status": status,
+                    "segment": segment,
                 }
             ]
             for step_idx, (lvl, sents) in enumerate(hint_steps):
@@ -1457,6 +1609,7 @@ def build_solution_tts_segments(
                         "text": f"힌트 {lvl}단계.",
                         "pause_after_ms": TTS_SENTENCE_PAUSE_MS,
                         "status": status,
+                        "segment": segment,
                     }
                 )
                 for s_idx, sent in enumerate(sents):
@@ -1470,6 +1623,7 @@ def build_solution_tts_segments(
                             "text": sent,
                             "pause_after_ms": pause_ms,
                             "status": status,
+                            "segment": segment,
                         }
                     )
             return segments
@@ -1490,7 +1644,8 @@ def build_combo_tts_segments(
     segments = build_section_tts_segments(
         card.get("question", ""),
         prefix_label=question_prefix,
-        status=f"{status_prefix} · 문제",
+        status=f"{status_prefix} · 문제 읽는 중",
+        segment="문제 읽는 중",
         end_pause_ms=TTS_SECTION_PAUSE_MS,
     )
 
@@ -1498,7 +1653,8 @@ def build_combo_tts_segments(
         m_segs = (
             build_mnemonic_tts_segments(
                 mnemonic_data,
-                status=f"{status_prefix} · 암기비법",
+                status=f"{status_prefix} · 암기비법 읽는 중",
+                segment="암기비법 읽는 중",
                 end_pause_ms=final_pause_ms,
             )
             if (mnemonic_data and "error" not in mnemonic_data)
@@ -1506,15 +1662,16 @@ def build_combo_tts_segments(
         )
         ans_end_pause = TTS_SECTION_PAUSE_MS if m_segs else final_pause_ms
         ans_status = (
-            f"{status_prefix} · 정답"
+            f"{status_prefix} · 정답 읽는 중"
             if m_segs
-            else f"{status_prefix} · 정답 (암기비법 미저장)"
+            else f"{status_prefix} · 정답 읽는 중 (비법 미저장)"
         )
         segments.extend(
             build_section_tts_segments(
                 card.get("answer", ""),
                 prefix_label="정답.",
                 status=ans_status,
+                segment="정답 읽는 중",
                 end_pause_ms=ans_end_pause,
             )
         )
@@ -1523,7 +1680,8 @@ def build_combo_tts_segments(
         sol_segs = build_solution_tts_segments(
             card,
             hints_data=hints_data,
-            status=f"{status_prefix} · 해답",
+            status=f"{status_prefix} · 해답 읽는 중",
+            segment="해답 읽는 중",
             end_pause_ms=final_pause_ms,
         )
         ans_end_pause = TTS_SECTION_PAUSE_MS if sol_segs else final_pause_ms
@@ -1531,13 +1689,70 @@ def build_combo_tts_segments(
             build_section_tts_segments(
                 card.get("answer", ""),
                 prefix_label="정답.",
-                status=f"{status_prefix} · 정답",
+                status=f"{status_prefix} · 정답 읽는 중",
+                segment="정답 읽는 중",
                 end_pause_ms=ans_end_pause,
             )
         )
         segments.extend(sol_segs)
 
     return segments
+
+
+def render_playlist_status_banner(
+    mode: str,
+    status_kind: str,
+    segment_text: str,
+    pos: int,
+    total: int,
+    card: dict | None = None,
+) -> None:
+    """덱 전체 듣기 실시간 진행 상태 배너(2줄 이내 · 모바일 최적화)."""
+    kind_class = {
+        "playing": "is-playing",
+        "waiting": "is-waiting",
+        "done": "is-done",
+        "stopped": "is-stopped",
+        "idle": "is-idle",
+    }.get(status_kind, "is-idle")
+
+    compact_mode = mode.replace(" + ", "+")
+    if status_kind == "playing":
+        state_label = f"재생 중 · {compact_mode}"
+    elif status_kind == "waiting":
+        state_label = f"이동 대기 · {compact_mode}"
+    elif status_kind == "done":
+        state_label = f"재생 완료 · {compact_mode}"
+    elif status_kind == "stopped":
+        state_label = "정지됨"
+    else:
+        state_label = "대기 중"
+
+    counter_label = f"{pos} / {total}문항" if total > 0 and pos > 0 else f"총 {total}문항"
+    meta_label = ""
+    if card:
+        cid = card.get("id", "")
+        deck = str(card.get("deck_name", "")).strip()
+        meta_label = f"#{cid} · {deck}" if deck else f"#{cid}"
+
+    st.markdown(
+        f"""
+        <div class="playlist-status-banner {kind_class}" data-playlist-banner="true" data-pl-mode="{html.escape(compact_mode)}">
+            <div class="pl-row-top">
+                <span class="pl-state-wrap">
+                    <span class="pl-dot"></span>
+                    <span class="pl-state-text" data-pl-state>{html.escape(state_label)}</span>
+                </span>
+                <span class="pl-counter" data-pl-counter>{html.escape(counter_label)}</span>
+            </div>
+            <div class="pl-row-bottom">
+                <span class="pl-segment" data-pl-segment>{html.escape(segment_text)}</span>
+                <span class="pl-meta">{html.escape(meta_label)}</span>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def sync_card_for_playlist(
@@ -1560,6 +1775,8 @@ def sync_card_for_playlist(
             st.session_state["history_index"] = len(history) - 1
 
     st.session_state["current_card_id"] = card["id"]
+    st.session_state["playlist_status"] = "playing"
+    st.session_state["playlist_segment"] = "문제 읽는 중"
     reset_card_view_state()
     st.session_state["show_answer"] = True
 
@@ -1589,7 +1806,7 @@ def sync_card_for_playlist(
         mnemonic_data=saved_m if mode == PLAYLIST_MODE_ANSWER_MNEMONIC else None,
         hints_data=saved_h if mode == PLAYLIST_MODE_ANSWER_SOLUTION else None,
         question_prefix=f"{pos}번 문제.",
-        status_prefix=f"⟳ 덱 전체 듣기 ({pos}/{total})",
+        status_prefix=f"⟳ {pos}/{total}문항",
         final_pause_ms=final_pause,
     )
 
@@ -1599,6 +1816,14 @@ def sync_card_for_playlist(
         segments,
         on_complete_button=on_complete_btn,
         on_complete_button_key=on_complete_key,
+        playlist_meta={
+            "is_playlist": True,
+            "mode": mode.replace(" + ", "+"),
+            "pos": pos,
+            "total": total,
+            "card_id": card["id"],
+            "deck_name": str(card.get("deck_name", "")),
+        },
     )
 
     if supabase is not None:
@@ -2247,7 +2472,47 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
             return host.__chemTtsState;
           }}
 
-          function stopSpeech(showStoppedLabel) {{
+          function updateParentBanners(kind, segmentText, metaOverride) {{
+            const state = getState();
+            state.currentBannerKind = kind;
+            if (segmentText) state.currentSegment = segmentText;
+            const meta = metaOverride || state.activePlaylistMeta || (PAYLOAD && PAYLOAD.playlist_meta) || null;
+            try {{
+              const doc = window.parent.document;
+              const banners = doc.querySelectorAll('[data-playlist-banner="true"]');
+              banners.forEach((el) => {{
+                el.classList.remove("is-playing", "is-waiting", "is-stopped", "is-idle", "is-done");
+                const clsMap = {{
+                  playing: "is-playing",
+                  waiting: "is-waiting",
+                  done: "is-done",
+                  stopped: "is-stopped",
+                  idle: "is-idle",
+                }};
+                el.classList.add(clsMap[kind] || "is-idle");
+
+                const modeText = (meta && meta.mode) || el.getAttribute("data-pl-mode") || "";
+                const stateEl = el.querySelector("[data-pl-state]");
+                if (stateEl) {{
+                  if (kind === "playing") stateEl.textContent = modeText ? ("재생 중 · " + modeText) : "재생 중";
+                  else if (kind === "waiting") stateEl.textContent = modeText ? ("이동 대기 · " + modeText) : "이동 대기";
+                  else if (kind === "done") stateEl.textContent = modeText ? ("재생 완료 · " + modeText) : "재생 완료";
+                  else if (kind === "stopped") stateEl.textContent = "정지됨";
+                  else stateEl.textContent = "대기 중";
+                }}
+                const segEl = el.querySelector("[data-pl-segment]");
+                if (segEl && segmentText) {{
+                  segEl.textContent = segmentText;
+                }}
+                const cntEl = el.querySelector("[data-pl-counter]");
+                if (cntEl && meta && meta.pos && meta.total) {{
+                  cntEl.textContent = meta.pos + " / " + meta.total + "문항";
+                }}
+              }});
+            }} catch (e) {{}}
+          }}
+
+          function stopSpeech(showStoppedLabel, reasonText) {{
             const state = getState();
             state.token += 1;
             state.isPlaying = false;
@@ -2268,10 +2533,12 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
               if (window.speechSynthesis) window.speechSynthesis.cancel();
             }} catch (e) {{}}
             if (showStoppedLabel) {{
-              state.lastStatus = "■ 정지됨";
+              const label = reasonText || "정지됨";
+              state.lastStatus = "■ " + label;
+              updateParentBanners("stopped", label);
               const alive = [];
               for (const fn of state.statusListeners) {{
-                try {{ fn("■ 정지됨"); alive.push(fn); }} catch (e) {{}}
+                try {{ fn("■ " + label); alive.push(fn); }} catch (e) {{}}
               }}
               state.statusListeners = alive;
             }}
@@ -2346,6 +2613,7 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
             const UtterCtor = getUtteranceCtor();
             if (!synth || !UtterCtor) {{
               setStatus("이 브라우저는 음성 읽기(TTS)를 지원하지 않습니다.");
+              updateParentBanners("stopped", "브라우저 TTS 미지원");
               return;
             }}
 
@@ -2362,6 +2630,7 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
                   text: chunk,
                   pauseAfter: isLastChunk ? (seg.pause_after_ms || 0) : 280,
                   status: seg.status || "",
+                  segment: seg.segment || "",
                 }});
               }});
             }}
@@ -2369,12 +2638,15 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
             if (queue.length === 0) return;
 
             state.isPlaying = true;
+            state.activePlaylistMeta = payload.playlist_meta || null;
             let voice = pickKoreanVoice(synth);
+            let consecutiveErrors = 0;
 
             function finishSequence(finalPauseMs) {{
               if (state.token !== myToken) return;
               if (payload.on_complete_button_key || payload.on_complete_button) {{
-                setStatus("⏭ 다음 문항으로 이동 중...");
+                setStatus("⏭ 다음 문제 대기 중...");
+                updateParentBanners("waiting", "다음 문제 대기 중", payload.playlist_meta);
                 const delay = finalPauseMs > 0 ? finalPauseMs : 1500;
                 state.timerId = setTimeout(() => {{
                   state.timerId = null;
@@ -2386,11 +2658,13 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
                   );
                   if (!clicked) {{
                     setStatus("⏭ '다음 문항'을 눌러 계속하세요.");
+                    updateParentBanners("idle", "대기 중", payload.playlist_meta);
                   }}
                 }}, delay);
               }} else {{
                 state.isPlaying = false;
                 setStatus("✓ 재생 완료");
+                updateParentBanners("done", "전체 재생 완료", payload.playlist_meta);
               }}
             }}
 
@@ -2401,7 +2675,11 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
                 return;
               }}
               const item = queue[idx];
+              const segLabel = item.segment || "읽는 중";
               if (item.status) setStatus(item.status);
+              if (payload.playlist_meta && payload.playlist_meta.is_playlist) {{
+                updateParentBanners("playing", segLabel, payload.playlist_meta);
+              }}
 
               const utter = new UtterCtor(item.text);
               utter.lang = "ko-KR";
@@ -2411,6 +2689,15 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
               if (voice) utter.voice = voice;
 
               state.utterances.push(utter);
+
+              utter.onstart = () => {{
+                if (state.token !== myToken) return;
+                consecutiveErrors = 0;
+                if (item.status) setStatus(item.status);
+                if (payload.playlist_meta && payload.playlist_meta.is_playlist) {{
+                  updateParentBanners("playing", segLabel, payload.playlist_meta);
+                }}
+              }};
 
               const nextStep = () => {{
                 if (state.token !== myToken) return;
@@ -2434,7 +2721,14 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
                 if (ev.error === "canceled" || ev.error === "interrupted") return;
                 if (ev.error === "not-allowed") {{
                   state.isPlaying = false;
-                  setStatus("브라우저 정책으로 자동 재생이 대기 중입니다.");
+                  setStatus("브라우저 정책으로 자동 재생 대기 중");
+                  updateParentBanners("idle", "대기 중 (재생 버튼 클릭)", payload.playlist_meta);
+                  if (RETRY_EL) RETRY_EL.style.display = "inline-flex";
+                  return;
+                }}
+                consecutiveErrors += 1;
+                if (consecutiveErrors >= 2 || ev.error === "synthesis-failed" || ev.error === "audio-busy") {{
+                  stopSpeech(true, "오류로 정지됨");
                   if (RETRY_EL) RETRY_EL.style.display = "inline-flex";
                   return;
                 }}
@@ -2444,8 +2738,7 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
               try {{
                 synth.speak(utter);
               }} catch (e) {{
-                state.isPlaying = false;
-                setStatus("재생 버튼을 눌러 음성을 시작하세요.");
+                stopSpeech(true, "오류로 정지됨");
                 if (RETRY_EL) RETRY_EL.style.display = "inline-flex";
               }}
             }}
@@ -2454,6 +2747,61 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
           }}
 
           const state = getState();
+          // 탭 숨김/종료 시 잔여 타이머 및 발화 큐 즉시 정리 (중복 리스너 방지)
+          try {{
+            const host = getHost();
+            const parentDoc = host && host.document;
+            if (host && !host.__chemTtsLifecycleBound) {{
+              host.__chemTtsLifecycleBound = true;
+              const handleAbort = (reason) => {{
+                const st = host.__chemTtsState;
+                if (!st) return;
+                if (st.isPlaying || st.timerId !== null || st.startTimerId !== null) {{
+                  st.token += 1;
+                  st.isPlaying = false;
+                  if (st.startTimerId !== null && st.startTimerId !== undefined) {{
+                    clearTimeout(st.startTimerId);
+                    st.startTimerId = null;
+                  }}
+                  if (st.timerId !== null && st.timerId !== undefined) {{
+                    clearTimeout(st.timerId);
+                    st.timerId = null;
+                  }}
+                  st.utterances = [];
+                  try {{ if (host.speechSynthesis) host.speechSynthesis.cancel(); }} catch (e) {{}}
+                  st.lastStatus = "■ " + reason;
+                  st.currentBannerKind = "stopped";
+                  st.currentSegment = reason;
+                  try {{
+                    const banners = parentDoc.querySelectorAll('[data-playlist-banner="true"]');
+                    banners.forEach((el) => {{
+                      el.classList.remove("is-playing", "is-waiting", "is-idle", "is-done");
+                      el.classList.add("is-stopped");
+                      const sEl = el.querySelector("[data-pl-state]");
+                      if (sEl) sEl.textContent = "정지됨";
+                      const gEl = el.querySelector("[data-pl-segment]");
+                      if (gEl) gEl.textContent = reason;
+                    }});
+                  }} catch (e) {{}}
+                  if (Array.isArray(st.statusListeners)) {{
+                    const alive = [];
+                    for (const fn of st.statusListeners) {{
+                      try {{ fn("■ " + reason); alive.push(fn); }} catch (e) {{}}
+                    }}
+                    st.statusListeners = alive;
+                  }}
+                }}
+              }};
+              if (parentDoc) {{
+                parentDoc.addEventListener("visibilitychange", () => {{
+                  if (parentDoc.hidden) handleAbort("탭 전환으로 정지됨");
+                }});
+              }}
+              host.addEventListener("pagehide", () => handleAbort("정지됨"));
+              host.addEventListener("beforeunload", () => handleAbort("정지됨"));
+            }}
+          }} catch (e) {{}}
+
           try {{
             const s = getSynth();
             if (s && s.getVoices) {{
@@ -2471,9 +2819,10 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
           }}
           if (STOP_EL) {{
             STOP_EL.addEventListener("click", () => {{
-              stopSpeech(true);
-              if (PAYLOAD && PAYLOAD.on_complete_button_key) {{
-                clickParentButton("btn_playlist_stop", "■ 정지");
+              stopSpeech(true, "정지됨");
+              if (PAYLOAD && PAYLOAD.playlist_meta && PAYLOAD.playlist_meta.is_playlist) {{
+                clickParentButton("btn_playlist_stop", "■ 정지") ||
+                  clickParentButton("btn_deck_play_stop_active", "■ 정지");
               }}
             }});
           }}
@@ -2487,13 +2836,27 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
           }} else if (PAYLOAD && PAYLOAD.id && state.lastPayloadId === PAYLOAD.id) {{
             if (state.isPlaying && state.lastStatus) {{
               if (STATUS_EL) STATUS_EL.textContent = state.lastStatus;
+              if (PAYLOAD.playlist_meta && PAYLOAD.playlist_meta.is_playlist) {{
+                updateParentBanners(
+                  state.currentBannerKind || "playing",
+                  state.currentSegment || "읽는 중",
+                  PAYLOAD.playlist_meta
+                );
+              }}
             }} else {{
               if (STATUS_EL) STATUS_EL.textContent = state.lastStatus || "▶ 다시 들으려면 재생을 누르세요";
+              if (PAYLOAD.playlist_meta && PAYLOAD.playlist_meta.is_playlist && state.currentBannerKind) {{
+                updateParentBanners(
+                  state.currentBannerKind,
+                  state.currentSegment || "대기 중",
+                  PAYLOAD.playlist_meta
+                );
+              }}
               if (RETRY_EL) RETRY_EL.style.display = "inline-flex";
             }}
           }} else if (!PAYLOAD && STOP_SEQ > 0 && state.lastStopSeq !== STOP_SEQ) {{
             state.lastStopSeq = STOP_SEQ;
-            stopSpeech(true);
+            stopSpeech(true, "정지됨");
           }}
         }})();
       </script>
@@ -2531,6 +2894,8 @@ def main():
     st.session_state.setdefault("playlist_ids", [])
     st.session_state.setdefault("playlist_index", 0)
     st.session_state.setdefault("playlist_mode", PLAYLIST_MODE_ANSWER_MNEMONIC)
+    st.session_state.setdefault("playlist_segment", "대기 중")
+    st.session_state.setdefault("playlist_status", "idle")
     st.session_state.setdefault("current_card_id", None)
     st.session_state.setdefault("tts_rate", TTS_DEFAULT_RATE)
     st.session_state.setdefault("hints_cache", {})
@@ -2775,36 +3140,71 @@ def main():
                 f"현재 문제부터 {playable_count}문항 재생 (정답 + 해답/힌트 보충 · {TTS_DECK_CARD_PAUSE_MS / 1000:.1f}초 간격)"
             )
 
+        # 덱 전체 듣기 실시간 상태 배너 (진행 중 / 정지됨 / 대기 중 한눈에 표시)
+        is_pl_running = bool(st.session_state.get("playlist_active"))
+        pl_valid_ids = [cid for cid in st.session_state.get("playlist_ids", []) if cid in cards_by_id]
+        pl_cur_idx = st.session_state.get("playlist_index", 0)
+        if is_pl_running and (not pl_valid_ids or not (0 <= pl_cur_idx < len(pl_valid_ids))):
+            st.session_state["playlist_active"] = False
+            st.session_state["playlist_status"] = "idle"
+            st.session_state["playlist_segment"] = "대기 중"
+            is_pl_running = False
+
+        active_card_preview = (
+            cards_by_id.get(pl_valid_ids[pl_cur_idx])
+            if is_pl_running
+            else cards_by_id.get(st.session_state.get("current_card_id"))
+        )
+        render_playlist_status_banner(
+            mode=st.session_state.get("playlist_mode", deck_tts_mode) if is_pl_running else deck_tts_mode,
+            status_kind="playing" if is_pl_running else st.session_state.get("playlist_status", "idle"),
+            segment_text=st.session_state.get("playlist_segment", "대기 중"),
+            pos=(pl_cur_idx + 1) if is_pl_running else 0,
+            total=len(pl_valid_ids) if is_pl_running else playable_count,
+            card=active_card_preview,
+        )
+
         col_dp_start, col_dp_stop = st.columns(2)
         with col_dp_start:
-            if st.button(
-                "⟳ 덱 전체 듣기",
-                disabled=(playable_count == 0),
-                key="btn_deck_play_start",
-                use_container_width=True,
-            ):
-                playlist_ids = build_deck_playlist_ids(
-                    filtered_cards,
-                    playable_cards,
-                    current_card_id=st.session_state.get("current_card_id"),
+            if is_pl_running:
+                st.button(
+                    "● 재생 중...",
+                    disabled=True,
+                    key="btn_deck_play_start_active",
+                    use_container_width=True,
                 )
-                if playlist_ids:
-                    st.session_state["playlist_active"] = True
-                    st.session_state["playlist_ids"] = playlist_ids
-                    st.session_state["playlist_index"] = 0
-                    st.session_state["playlist_mode"] = deck_tts_mode
-                    sync_card_for_playlist(
-                        cards_by_id[playlist_ids[0]],
-                        deck_tts_mode,
-                        pos=1,
-                        total=len(playlist_ids),
-                        supabase=supabase,
-                        reset_history=False,
+            else:
+                if st.button(
+                    "⟳ 덱 전체 듣기",
+                    disabled=(playable_count == 0),
+                    key="btn_deck_play_start",
+                    use_container_width=True,
+                ):
+                    playlist_ids = build_deck_playlist_ids(
+                        filtered_cards,
+                        playable_cards,
+                        current_card_id=st.session_state.get("current_card_id"),
                     )
-                    st.rerun()
+                    if playlist_ids:
+                        st.session_state["playlist_active"] = True
+                        st.session_state["playlist_ids"] = playlist_ids
+                        st.session_state["playlist_index"] = 0
+                        st.session_state["playlist_mode"] = deck_tts_mode
+                        st.session_state["playlist_status"] = "playing"
+                        st.session_state["playlist_segment"] = "문제 읽는 중"
+                        sync_card_for_playlist(
+                            cards_by_id[playlist_ids[0]],
+                            deck_tts_mode,
+                            pos=1,
+                            total=len(playlist_ids),
+                            supabase=supabase,
+                            reset_history=False,
+                        )
+                        st.rerun()
         with col_dp_stop:
-            if st.button("■ 정지", key="btn_deck_play_stop", use_container_width=True):
-                stop_playlist_autoplay()
+            stop_btn_key = "btn_deck_play_stop_active" if is_pl_running else "btn_deck_play_stop"
+            if st.button("■ 정지", key=stop_btn_key, use_container_width=True):
+                stop_playlist_autoplay("정지됨")
                 st.rerun()
 
         st.markdown("---")
@@ -2821,15 +3221,19 @@ def main():
             key="show_individual_tts",
         )
 
-    # 활성 덱 전체 듣기 진행 바 (설정 패널 외부에 상시 마운트하여 자동 다음 문항 전환 안정화)
+    # 활성 덱 전체 듣기 진행 바 (설정 패널 외부에 상시 마운트하여 자동 다음 문항 전환 및 실시간 동기화 안정화)
     if st.session_state.get("playlist_active"):
         pl_ids = [cid for cid in st.session_state.get("playlist_ids", []) if cid in cards_by_id]
         pl_idx = st.session_state.get("playlist_index", 0)
         pl_mode = st.session_state.get("playlist_mode", PLAYLIST_MODE_ANSWER_MNEMONIC)
         if pl_ids and 0 <= pl_idx < len(pl_ids):
-            st.markdown(
-                f'<div class="playlist-banner"><span>⟳ 덱 전체 듣기 ({pl_idx + 1} / {len(pl_ids)})</span><span>{html.escape(pl_mode)}</span></div>',
-                unsafe_allow_html=True,
+            render_playlist_status_banner(
+                mode=pl_mode,
+                status_kind=st.session_state.get("playlist_status", "playing"),
+                segment_text=st.session_state.get("playlist_segment", "문제 읽는 중"),
+                pos=pl_idx + 1,
+                total=len(pl_ids),
+                card=cards_by_id[pl_ids[pl_idx]],
             )
             col_pl_next, col_pl_stop = st.columns(2)
             with col_pl_next:
@@ -2841,6 +3245,8 @@ def main():
                 ):
                     next_idx = pl_idx + 1
                     st.session_state["playlist_index"] = next_idx
+                    st.session_state["playlist_status"] = "playing"
+                    st.session_state["playlist_segment"] = "문제 읽는 중"
                     sync_card_for_playlist(
                         cards_by_id[pl_ids[next_idx]],
                         pl_mode,
@@ -2852,10 +3258,12 @@ def main():
                     st.rerun()
             with col_pl_stop:
                 if st.button("■ 정지", key="btn_playlist_stop", use_container_width=True):
-                    stop_playlist_autoplay()
+                    stop_playlist_autoplay("정지됨")
                     st.rerun()
         else:
             st.session_state["playlist_active"] = False
+            st.session_state["playlist_status"] = "idle"
+            st.session_state["playlist_segment"] = "대기 중"
 
     if st.session_state.pop("random_queue_round_notice", False):
         st.info("🔄 선택한 덱의 모든 문제를 다 풀어 새 순서로 다시 출제합니다")
@@ -3232,7 +3640,10 @@ def main():
         col_qm, col_qa = st.columns(2)
         with col_qm:
             if st.button("▶ 정답+암기비법", key=f"btn_qm_tts_{card['id']}", use_container_width=True):
-                st.session_state["playlist_active"] = False
+                if st.session_state.get("playlist_active"):
+                    st.session_state["playlist_active"] = False
+                    st.session_state["playlist_status"] = "stopped"
+                    st.session_state["playlist_segment"] = "정지됨"
                 st.session_state["show_answer"] = True
                 current_m = (
                     st.session_state.get("mnemonic_data")
@@ -3274,7 +3685,10 @@ def main():
                 st.rerun()
         with col_qa:
             if st.button("▶ 정답+해답", key=f"btn_qa_tts_{card['id']}", use_container_width=True):
-                st.session_state["playlist_active"] = False
+                if st.session_state.get("playlist_active"):
+                    st.session_state["playlist_active"] = False
+                    st.session_state["playlist_status"] = "stopped"
+                    st.session_state["playlist_segment"] = "정지됨"
                 st.session_state["show_answer"] = True
                 current_h = (
                     st.session_state.get("hints_data")
