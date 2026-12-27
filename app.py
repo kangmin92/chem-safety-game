@@ -223,7 +223,7 @@ st.markdown(
         display: flex !important;
         flex-direction: row !important;
         flex-wrap: nowrap !important;
-        gap: 0.55rem !important;
+        gap: 0.5rem !important;
         align-items: stretch !important;
         width: 100% !important;
         box-sizing: border-box !important;
@@ -236,17 +236,18 @@ st.markdown(
         display: flex !important;
         flex-direction: column !important;
     }
-    /* 기본(보조 액션) 중립 카드형 버튼 스타일 — 크기 완전 통일 */
+    /* 기본(듣기·탐색·보조 액션) 중립 카드형 버튼 스타일 — 크기 완전 통일 */
     div.stButton > button,
     div.stFormSubmitButton > button {
         width: 100% !important;
         min-width: 0 !important;
         max-width: 100% !important;
-        min-height: 46px !important;
-        height: 46px !important;
-        padding: 0 0.65rem !important;
-        font-size: 0.91rem !important;
+        min-height: 44px !important;
+        height: 44px !important;
+        padding: 0 0.55rem !important;
+        font-size: 0.88rem !important;
         font-weight: 600 !important;
+        letter-spacing: -0.01em !important;
         line-height: 1.2 !important;
         border-radius: 12px !important;
         background-color: #FFFFFF !important;
@@ -278,6 +279,21 @@ st.markdown(
         color: #94A3B8 !important;
         border-color: #E2E8F0 !important;
         box-shadow: none !important;
+    }
+    /* 활성 덱 전체 듣기 컨트롤 배너 */
+    .playlist-banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        background-color: #EFF6FF;
+        border: 1px solid #BFDBFE;
+        border-radius: 12px;
+        padding: 8px 12px;
+        margin: 4px 0 8px 0;
+        font-size: 0.84rem;
+        font-weight: 600;
+        color: #1D4ED8;
     }
     /* 퀴즈 액션 버튼 영역 전용: 좌/우 열 동일 너비(width: 100%), 왼쪽 열 유지, 오른쪽 열 우측 정렬 */
     .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"],
@@ -316,8 +332,8 @@ st.markdown(
     .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="column"]:nth-child(2) div.stButton {
         justify-content: flex-end !important;
     }
-    /* 버튼 시각적 계층 구분: 핵심 액션 / 편집 액션 / 삭제 액션 */
-    /* 1) 핵심 액션: 정답 확인/숨기기 (슬레이트 블루 채움) */
+    /* 버튼 시각적 계층 구분: 핵심 학습 / 듣기·탐색 / 편집 / 삭제 */
+    /* 1) 핵심 학습 액션: 정답 보기·숨기기 & 덱 적용 (슬레이트 블루 채움) */
     .st-key-btn_toggle_answer button,
     .st-key-apply_deck_filter button {
         background-color: #2563EB !important;
@@ -330,26 +346,47 @@ st.markdown(
         background-color: #1D4ED8 !important;
         border-color: #1D4ED8 !important;
     }
-    /* 2) 핵심 채점 액션: 맞았어요 (에메랄드 틴트) / 틀렸어요 (소프트 로즈 틴트) */
+    /* 2) 핵심 판정 액션: ✓ 정답 (선명한 에메랄드) / ✕ 오답 (선명한 로즈) */
     .st-key-btn_mark_correct button {
         background-color: #ECFDF5 !important;
         color: #15803D !important;
-        border: 1.5px solid #86EFAC !important;
+        border: 1.5px solid #22C55E !important;
     }
     .st-key-btn_mark_correct button:hover:not(:disabled) {
         background-color: #DCFCE7 !important;
-        border-color: #4ADE80 !important;
+        border-color: #16A34A !important;
     }
     .st-key-btn_mark_wrong button {
         background-color: #FFF1F2 !important;
         color: #BE123C !important;
-        border: 1.5px solid #FDA4AF !important;
+        border: 1.5px solid #F43F5E !important;
     }
     .st-key-btn_mark_wrong button:hover:not(:disabled) {
         background-color: #FFE4E6 !important;
-        border-color: #FB7185 !important;
+        border-color: #E11D48 !important;
     }
-    /* 3) 관리·편집 액션 (차분한 뉴트럴 그레이) */
+    /* 3) 듣기·재생 및 탐색 액션: 은은한 뉴트럴 카드형 버튼 */
+    [class*="st-key-btn_qa_tts_"] button,
+    [class*="st-key-btn_qm_tts_"] button,
+    .st-key-btn_deck_play_start button,
+    .st-key-btn_playlist_next button {
+        background-color: #FFFFFF !important;
+        color: #0F172A !important;
+        border: 1px solid #CBD5E1 !important;
+    }
+    .st-key-btn_deck_play_stop button,
+    .st-key-btn_playlist_stop button {
+        background-color: #F8FAFC !important;
+        color: #475569 !important;
+        border: 1px solid #CBD5E1 !important;
+    }
+    .st-key-btn_deck_play_stop button:hover:not(:disabled),
+    .st-key-btn_playlist_stop button:hover:not(:disabled) {
+        background-color: #FEF2F2 !important;
+        color: #DC2626 !important;
+        border-color: #FCA5A5 !important;
+    }
+    /* 4) 관리·편집 액션 (차분한 뉴트럴 그레이) */
     [class*="st-key-toggle_edit_"] button {
         background-color: #F8FAFC !important;
         color: #475569 !important;
@@ -360,13 +397,13 @@ st.markdown(
         background-color: #F1F5F9 !important;
         color: #1E293B !important;
     }
-    /* 4) 삭제 액션 (은은한 레드 톤 텍스트/테두리 #DC2626로 실수 클릭 방지) */
+    /* 5) 삭제 액션 (은은한 레드 톤 텍스트/테두리 #DC2626로 실수 클릭 방지) */
     [class*="st-key-del_"] button,
     [class*="st-key-toggle_del_card_"] button,
     [class*="st-key-exec_del_card_"] button {
         background-color: #FEF2F2 !important;
         color: #DC2626 !important;
-        border: 1px solid #FCA5A5 !important;
+        border: 1px solid rgba(220, 38, 38, 0.45) !important;
         box-shadow: none !important;
     }
     [class*="st-key-del_"] button:hover:not(:disabled),
@@ -393,14 +430,14 @@ st.markdown(
             font-size: 1.1rem;
         }
         div[data-testid="stHorizontalBlock"] {
-            gap: 0.42rem !important;
+            gap: 0.4rem !important;
         }
         div.stButton > button,
         div.stFormSubmitButton > button {
             min-height: 44px !important;
             height: 44px !important;
-            padding: 0 0.45rem !important;
-            font-size: 0.85rem !important;
+            padding: 0 0.38rem !important;
+            font-size: 0.83rem !important;
         }
     }
     </style>
@@ -815,11 +852,11 @@ def delete_flashcard_from_db(supabase: Client, card_id: int) -> str | None:
         st.session_state["random_queue"] = [
             cid for cid in st.session_state["random_queue"] if cid != card_id
         ]
-    if isinstance(st.session_state.get("deck_play_ids"), list):
-        st.session_state["deck_play_ids"] = [
-            cid for cid in st.session_state["deck_play_ids"] if cid != card_id
+    if isinstance(st.session_state.get("playlist_ids"), list):
+        st.session_state["playlist_ids"] = [
+            cid for cid in st.session_state["playlist_ids"] if cid != card_id
         ]
-    stop_deck_autoplay()
+    stop_playlist_autoplay()
     load_cards.clear()
     return None
 
@@ -978,6 +1015,11 @@ def restore_study_session_from_db(
     st.session_state["pick_mode"] = restored_mode
     st.session_state["card_history"] = restored_history
     st.session_state["history_index"] = restored_idx
+    st.session_state["current_card_id"] = (
+        restored_history[restored_idx]
+        if restored_history and 0 <= restored_idx < len(restored_history)
+        else None
+    )
     st.session_state["random_queue"] = restored_queue
     st.session_state["random_queue_scope"] = tuple(sorted(restored_active))
     st.session_state["random_queue_round_notice"] = False
@@ -1018,10 +1060,12 @@ def clear_browser_study_session() -> None:
         "auto_speak_payload",
         "auto_speak_seq",
         "force_stop_tts_seq",
-        "deck_play_active",
-        "deck_play_ids",
-        "deck_play_idx",
-        "deck_play_mode",
+        "playlist_active",
+        "playlist_ids",
+        "playlist_index",
+        "playlist_mode",
+        "current_card_id",
+        "deck_tts_mode",
         "hints_cache",
         "mnemonic_cache",
         "db_save_warning",
@@ -1059,19 +1103,29 @@ def reset_card_view_state() -> None:
     st.session_state["db_save_warning"] = None
 
 
-def stop_deck_autoplay() -> None:
-    st.session_state["deck_play_active"] = False
+PLAYLIST_MODE_ANSWER_MNEMONIC = "정답 + 암기비법"
+PLAYLIST_MODE_ANSWER_SOLUTION = "정답 + 해답"
+PLAYLIST_MODES = [PLAYLIST_MODE_ANSWER_MNEMONIC, PLAYLIST_MODE_ANSWER_SOLUTION]
+
+
+def stop_playlist_autoplay() -> None:
+    st.session_state["playlist_active"] = False
     st.session_state["auto_speak_payload"] = None
     st.session_state["force_stop_tts_seq"] = st.session_state.get("force_stop_tts_seq", 0) + 1
 
 
-def queue_auto_speak(segments: list[dict], on_complete_button: str | None = None) -> None:
+def queue_auto_speak(
+    segments: list[dict],
+    on_complete_button: str | None = None,
+    on_complete_button_key: str | None = None,
+) -> None:
     next_seq = st.session_state.get("auto_speak_seq", 0) + 1
     st.session_state["auto_speak_seq"] = next_seq
     st.session_state["auto_speak_payload"] = {
         "id": next_seq,
         "segments": segments,
         "on_complete_button": on_complete_button,
+        "on_complete_button_key": on_complete_button_key,
     }
 
 
@@ -1088,7 +1142,7 @@ def get_playable_deck_cards(
         has_m = bool(saved_m and build_mnemonic_tts_text(saved_m))
         if has_m:
             mnemonic_saved_count += 1
-        if mode == "문제 + 암기 비법" and only_with_mnemonic:
+        if mode == PLAYLIST_MODE_ANSWER_MNEMONIC and only_with_mnemonic:
             if has_m:
                 playable.append(card)
         else:
@@ -1097,9 +1151,34 @@ def get_playable_deck_cards(
     return playable, mnemonic_saved_count
 
 
+def build_deck_playlist_ids(
+    filtered_cards: list[dict],
+    playable_cards: list[dict],
+    current_card_id: int | None,
+) -> list[int]:
+    """현재 화면에 열려 있는 문제(current_card_id)를 시작점으로 해당 덱의 재생 큐를 생성."""
+    playable_ids = [c["id"] for c in playable_cards]
+    if not playable_ids or current_card_id is None:
+        return playable_ids
+
+    if current_card_id in playable_ids:
+        start_idx = playable_ids.index(current_card_id)
+        return playable_ids[start_idx:] + playable_ids[:start_idx]
+
+    # 현재 문제가 필터(예: 비법 저장 문항만 듣기)에 제외된 경우, 현재 문제 직후의 재생 가능 문항부터 시작
+    filtered_ids = [c["id"] for c in filtered_cards]
+    if current_card_id in filtered_ids:
+        cur_pos = filtered_ids.index(current_card_id)
+        playable_set = set(playable_ids)
+        rotated = filtered_ids[cur_pos:] + filtered_ids[:cur_pos]
+        return [cid for cid in rotated if cid in playable_set]
+
+    return playable_ids
+
+
 TTS_SENTENCE_PAUSE_MS = 300
 TTS_SECTION_PAUSE_MS = 700
-TTS_DECK_CARD_PAUSE_MS = 1800
+TTS_DECK_CARD_PAUSE_MS = 1600
 TTS_DEFAULT_RATE = 1.05
 
 TTS_TERM_REPLACEMENTS: list[tuple[str, str]] = [
@@ -1332,14 +1411,144 @@ def build_mnemonic_tts_text(mnemonic_data: dict | None) -> str:
     return " ".join(s["text"] for s in segs).strip()
 
 
-def sync_card_for_deck_play(
+def get_card_solution_text(card: dict) -> str:
+    """별도 해답/해설 컬럼이 존재할 경우 추출, 없으면 빈 문자열 반환."""
+    for field in ("solution", "explanation", "solution_text", "detail"):
+        val = card.get(field)
+        if isinstance(val, str) and val.strip():
+            return val.strip()
+    return ""
+
+
+def build_solution_tts_segments(
+    card: dict,
+    hints_data: dict | None = None,
+    status: str = "",
+    end_pause_ms: int = 0,
+) -> list[dict]:
+    """'정답 + 해답' 모드의 해답(보충/힌트 fallback) TTS 세그먼트를 생성."""
+    solution_text = get_card_solution_text(card)
+    if solution_text:
+        return build_section_tts_segments(
+            solution_text,
+            prefix_label="해답.",
+            status=status,
+            end_pause_ms=end_pause_ms,
+        )
+
+    if hints_data and "error" not in hints_data:
+        hint_steps: list[tuple[int, list[str]]] = []
+        for lvl in (1, 2, 3):
+            sents = split_tts_sentences(str(hints_data.get(f"hint{lvl}", "")))
+            if sents:
+                hint_steps.append((lvl, sents))
+        if hint_steps:
+            segments: list[dict] = [
+                {
+                    "text": "보충 해답.",
+                    "pause_after_ms": TTS_SENTENCE_PAUSE_MS,
+                    "status": status,
+                }
+            ]
+            for step_idx, (lvl, sents) in enumerate(hint_steps):
+                is_last_step = step_idx == len(hint_steps) - 1
+                segments.append(
+                    {
+                        "text": f"힌트 {lvl}단계.",
+                        "pause_after_ms": TTS_SENTENCE_PAUSE_MS,
+                        "status": status,
+                    }
+                )
+                for s_idx, sent in enumerate(sents):
+                    is_last_sent = s_idx == len(sents) - 1
+                    if is_last_sent:
+                        pause_ms = end_pause_ms if is_last_step else TTS_SECTION_PAUSE_MS
+                    else:
+                        pause_ms = TTS_SENTENCE_PAUSE_MS
+                    segments.append(
+                        {
+                            "text": sent,
+                            "pause_after_ms": pause_ms,
+                            "status": status,
+                        }
+                    )
+            return segments
+
+    return []
+
+
+def build_combo_tts_segments(
+    card: dict,
+    mode: str,
+    mnemonic_data: dict | None = None,
+    hints_data: dict | None = None,
+    question_prefix: str = "문제.",
+    status_prefix: str = "▶ 재생 중",
+    final_pause_ms: int = 0,
+) -> list[dict]:
+    """'정답 + 암기비법' 또는 '정답 + 해답' 조합 세그먼트를 생성(문제 -> 정답 -> 비법/해답)."""
+    segments = build_section_tts_segments(
+        card.get("question", ""),
+        prefix_label=question_prefix,
+        status=f"{status_prefix} · 문제",
+        end_pause_ms=TTS_SECTION_PAUSE_MS,
+    )
+
+    if mode == PLAYLIST_MODE_ANSWER_MNEMONIC:
+        m_segs = (
+            build_mnemonic_tts_segments(
+                mnemonic_data,
+                status=f"{status_prefix} · 암기비법",
+                end_pause_ms=final_pause_ms,
+            )
+            if (mnemonic_data and "error" not in mnemonic_data)
+            else []
+        )
+        ans_end_pause = TTS_SECTION_PAUSE_MS if m_segs else final_pause_ms
+        ans_status = (
+            f"{status_prefix} · 정답"
+            if m_segs
+            else f"{status_prefix} · 정답 (암기비법 미저장)"
+        )
+        segments.extend(
+            build_section_tts_segments(
+                card.get("answer", ""),
+                prefix_label="정답.",
+                status=ans_status,
+                end_pause_ms=ans_end_pause,
+            )
+        )
+        segments.extend(m_segs)
+    else:
+        sol_segs = build_solution_tts_segments(
+            card,
+            hints_data=hints_data,
+            status=f"{status_prefix} · 해답",
+            end_pause_ms=final_pause_ms,
+        )
+        ans_end_pause = TTS_SECTION_PAUSE_MS if sol_segs else final_pause_ms
+        segments.extend(
+            build_section_tts_segments(
+                card.get("answer", ""),
+                prefix_label="정답.",
+                status=f"{status_prefix} · 정답",
+                end_pause_ms=ans_end_pause,
+            )
+        )
+        segments.extend(sol_segs)
+
+    return segments
+
+
+def sync_card_for_playlist(
     card: dict,
     mode: str,
     pos: int,
     total: int,
+    supabase: Client | None = None,
     reset_history: bool = False,
 ) -> None:
-    """선택 덱 전체 듣기 중 현재 재생 문항에 맞춰 화면 상태(st.session_state)와 문장 단위 TTS 세그먼트를 동기화."""
+    """선택 덱 전체 듣기 중 현재 재생 문항에 맞춰 화면 상태·히스토리·DB 세션·문장 단위 TTS를 동기화."""
     if reset_history or not st.session_state.get("card_history"):
         st.session_state["card_history"] = [card["id"]]
         st.session_state["history_index"] = 0
@@ -1350,56 +1559,50 @@ def sync_card_for_deck_play(
             history.append(card["id"])
             st.session_state["history_index"] = len(history) - 1
 
+    st.session_state["current_card_id"] = card["id"]
     reset_card_view_state()
+    st.session_state["show_answer"] = True
 
-    status_q = f"🎧 전체 듣기 ({pos}/{total}문항) · 문제"
-    segments = build_section_tts_segments(
-        card.get("question", ""),
-        prefix_label=f"{pos}번 문제.",
-        status=status_q,
-        end_pause_ms=TTS_SECTION_PAUSE_MS,
-    )
+    saved_m = get_saved_study_aid(card, "mnemonic")
+    saved_h = get_saved_study_aid(card, "hints")
 
-    final_pause = TTS_DECK_CARD_PAUSE_MS if pos < total else 0
-    if mode == "문제 + 암기 비법":
-        saved_m = get_saved_study_aid(card, "mnemonic")
-        m_segs = (
-            build_mnemonic_tts_segments(
-                saved_m,
-                status=f"🎧 전체 듣기 ({pos}/{total}문항) · 암기 비법",
-                end_pause_ms=final_pause,
-            )
-            if saved_m
-            else []
-        )
-        if saved_m and m_segs:
+    if mode == PLAYLIST_MODE_ANSWER_MNEMONIC:
+        if saved_m and build_mnemonic_tts_text(saved_m):
             st.session_state["mnemonic_data"] = saved_m
             st.session_state["mnemonic_source"] = "saved"
             st.session_state["show_mnemonic"] = True
-            segments.extend(m_segs)
-        else:
-            st.session_state["show_answer"] = True
-            segments.extend(
-                build_section_tts_segments(
-                    card.get("answer", ""),
-                    prefix_label="정답.",
-                    status=f"🎧 전체 듣기 ({pos}/{total}문항) · 정답(암기 비법 미저장)",
-                    end_pause_ms=final_pause,
-                )
-            )
     else:
-        st.session_state["show_answer"] = True
-        segments.extend(
-            build_section_tts_segments(
-                card.get("answer", ""),
-                prefix_label="정답.",
-                status=f"🎧 전체 듣기 ({pos}/{total}문항) · 정답",
-                end_pause_ms=final_pause,
+        if saved_h:
+            max_filled = max(
+                (lvl for lvl in (1, 2, 3) if str(saved_h.get(f"hint{lvl}", "")).strip()),
+                default=0,
             )
-        )
+            if max_filled > 0:
+                st.session_state["hints_data"] = saved_h
+                st.session_state["hints_source"] = "saved"
+                st.session_state["hint_level"] = max_filled
 
-    on_complete_btn = "⏭️ 다음 문항 바로 듣기" if pos < total else None
-    queue_auto_speak(segments, on_complete_button=on_complete_btn)
+    final_pause = TTS_DECK_CARD_PAUSE_MS if pos < total else 0
+    segments = build_combo_tts_segments(
+        card=card,
+        mode=mode,
+        mnemonic_data=saved_m if mode == PLAYLIST_MODE_ANSWER_MNEMONIC else None,
+        hints_data=saved_h if mode == PLAYLIST_MODE_ANSWER_SOLUTION else None,
+        question_prefix=f"{pos}번 문제.",
+        status_prefix=f"⟳ 덱 전체 듣기 ({pos}/{total})",
+        final_pause_ms=final_pause,
+    )
+
+    on_complete_btn = "⏭ 다음 문항" if pos < total else None
+    on_complete_key = "btn_playlist_next" if pos < total else None
+    queue_auto_speak(
+        segments,
+        on_complete_button=on_complete_btn,
+        on_complete_button_key=on_complete_key,
+    )
+
+    if supabase is not None:
+        save_study_session_to_db(supabase)
 
 
 def advance_to_next_card(
@@ -1408,7 +1611,7 @@ def advance_to_next_card(
     current_card_id: int | None,
     supabase: Client | None = None,
 ) -> None:
-    stop_deck_autoplay()
+    stop_playlist_autoplay()
     history = st.session_state["card_history"]
     idx = st.session_state["history_index"]
 
@@ -1419,6 +1622,9 @@ def advance_to_next_card(
         if next_card is not None:
             history.append(next_card["id"])
             st.session_state["history_index"] = len(history) - 1
+
+    if history and 0 <= st.session_state["history_index"] < len(history):
+        st.session_state["current_card_id"] = history[st.session_state["history_index"]]
 
     reset_card_view_state()
     if supabase is not None:
@@ -1439,46 +1645,24 @@ def build_deck_playlist(
     only_with_mnemonic: bool = False,
 ) -> tuple[list[dict], int, int]:
     """선택된 덱의 문항들을 문장 단위 순차 TTS 재생 세그먼트 리스트로 구성."""
+    playable_cards, mnemonic_saved_count = get_playable_deck_cards(
+        cards, mode, only_with_mnemonic=only_with_mnemonic
+    )
     segments: list[dict] = []
-    playable_cards: list[tuple[dict, list[dict]]] = []
-    mnemonic_saved_count = 0
-
-    for card in cards:
-        saved_m = get_saved_study_aid(card, "mnemonic")
-        m_segs = build_mnemonic_tts_segments(saved_m) if saved_m else []
-        if m_segs:
-            mnemonic_saved_count += 1
-        if mode == "문제 + 암기 비법":
-            if m_segs:
-                playable_cards.append((card, m_segs))
-            elif not only_with_mnemonic:
-                a_segs = build_section_tts_segments(card.get("answer", ""), prefix_label="정답.")
-                if a_segs:
-                    playable_cards.append((card, a_segs))
-        else:
-            a_segs = build_section_tts_segments(card.get("answer", ""), prefix_label="정답.")
-            if a_segs:
-                playable_cards.append((card, a_segs))
-
     total = len(playable_cards)
-    for idx, (card, second_segs) in enumerate(playable_cards, start=1):
-        status_q = f"🔊 재생 중 ({idx}/{total}문항) · 문제"
-        status_a = f"🔊 재생 중 ({idx}/{total}문항) · {'암기 비법' if mode == '문제 + 암기 비법' else '정답'}"
-        q_segs = build_section_tts_segments(
-            card.get("question", ""),
-            prefix_label=f"{idx}번 문제.",
-            status=status_q,
-            end_pause_ms=TTS_SECTION_PAUSE_MS,
+    for idx, card in enumerate(playable_cards, start=1):
+        saved_m = get_saved_study_aid(card, "mnemonic")
+        saved_h = get_saved_study_aid(card, "hints")
+        card_segs = build_combo_tts_segments(
+            card=card,
+            mode=mode,
+            mnemonic_data=saved_m if mode == PLAYLIST_MODE_ANSWER_MNEMONIC else None,
+            hints_data=saved_h if mode == PLAYLIST_MODE_ANSWER_SOLUTION else None,
+            question_prefix=f"{idx}번 문제.",
+            status_prefix=f"⟳ 재생 중 ({idx}/{total})",
+            final_pause_ms=TTS_DECK_CARD_PAUSE_MS if idx < total else 0,
         )
-        if not q_segs:
-            continue
-        segments.extend(q_segs)
-        for s_idx, seg in enumerate(second_segs):
-            seg_copy = dict(seg)
-            seg_copy["status"] = status_a
-            if s_idx == len(second_segs) - 1:
-                seg_copy["pause_after_ms"] = TTS_DECK_CARD_PAUSE_MS if idx < total else 0
-            segments.append(seg_copy)
+        segments.extend(card_segs)
 
     return segments, total, mnemonic_saved_count
 
@@ -1547,16 +1731,16 @@ def render_tts_bar(
         }}
         .tts-btn {{
           width: 100%;
-          height: 46px;
-          min-height: 46px;
+          height: 44px;
+          min-height: 44px;
           padding: 0 10px;
-          font-size: 14.4px;
+          font-size: 14px;
           font-weight: 600;
           line-height: 1.2;
           border-radius: 12px;
-          border: 1px solid rgba(128, 128, 128, 0.32);
+          border: 1px solid #cbd5e1;
           background-color: #ffffff;
-          color: #1f2937;
+          color: #1e293b;
           cursor: pointer;
           box-sizing: border-box;
           display: inline-flex;
@@ -1578,19 +1762,19 @@ def render_tts_bar(
           cursor: not-allowed;
         }}
         .tts-btn-play {{
-          background-color: #eff6ff;
-          border-color: rgba(37, 99, 235, 0.42);
-          color: #1d4ed8;
+          background-color: #ffffff;
+          border-color: #cbd5e1;
+          color: #0f172a;
         }}
         .tts-btn-accent {{
           background-color: #ecfdf5;
-          border-color: rgba(16, 185, 129, 0.45);
-          color: #047857;
+          border-color: rgba(22, 163, 74, 0.45);
+          color: #15803d;
         }}
         .tts-btn-stop {{
-          background-color: #fef2f2;
-          border-color: rgba(220, 38, 38, 0.38);
-          color: #b91c1c;
+          background-color: #f8fafc;
+          border-color: #cbd5e1;
+          color: #475569;
         }}
         .tts-status {{
           margin-top: 5px;
@@ -1669,7 +1853,17 @@ def render_tts_bar(
           function getState() {{
             const host = getHost();
             if (!host.__chemTtsState) {{
-              host.__chemTtsState = {{ token: 0, timerId: null, utterances: [], statusListeners: [] }};
+              host.__chemTtsState = {{
+                token: 0,
+                timerId: null,
+                startTimerId: null,
+                utterances: [],
+                statusListeners: [],
+                lastPayloadId: 0,
+                lastStopSeq: 0,
+                isPlaying: false,
+                lastStatus: "",
+              }};
             }}
             if (!Array.isArray(host.__chemTtsState.statusListeners)) {{
               host.__chemTtsState.statusListeners = [];
@@ -1680,6 +1874,11 @@ def render_tts_bar(
           function stopSpeech(showStoppedLabel) {{
             const state = getState();
             state.token += 1;
+            state.isPlaying = false;
+            if (state.startTimerId !== null && state.startTimerId !== undefined) {{
+              clearTimeout(state.startTimerId);
+              state.startTimerId = null;
+            }}
             if (state.timerId !== null && state.timerId !== undefined) {{
               clearTimeout(state.timerId);
               state.timerId = null;
@@ -1693,9 +1892,10 @@ def render_tts_bar(
               if (window.speechSynthesis) window.speechSynthesis.cancel();
             }} catch (e) {{}}
             if (showStoppedLabel) {{
+              state.lastStatus = "■ 정지됨";
               const alive = [];
               for (const fn of state.statusListeners) {{
-                try {{ fn("⏹️ 정지됨"); alive.push(fn); }} catch (e) {{}}
+                try {{ fn("■ 정지됨"); alive.push(fn); }} catch (e) {{}}
               }}
               state.statusListeners = alive;
             }}
@@ -1881,7 +2081,7 @@ def render_tts_button(
                 "segments": segs,
             },
             {
-                "label": "⏹️ 정지",
+                "label": "■ 정지",
                 "action": "stop",
                 "variant": "stop",
             },
@@ -1899,13 +2099,16 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
     tts_rate = get_tts_rate() if rate is None else max(0.85, min(1.35, float(rate)))
     payload_json = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
     has_payload = payload is not None
-    height = 46 if has_payload else 0
+    height = 48 if has_payload else 0
 
     body_html = (
         """
         <div class="runner-bar">
-          <span class="runner-status" id="runner-status">🔊 음성 준비 중...</span>
-          <button type="button" class="runner-retry" id="runner-retry" style="display:none;">▶ 재생</button>
+          <span class="runner-status" id="runner-status">▶ 음성 준비 중...</span>
+          <div class="runner-actions">
+            <button type="button" class="runner-retry" id="runner-retry" style="display:none;">▶ 재생</button>
+            <button type="button" class="runner-stop" id="runner-stop">■ 정지</button>
+          </div>
         </div>
         """
         if has_payload
@@ -1923,50 +2126,62 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
           margin: 0;
           padding: 0;
           background: transparent;
-          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+          font-family: 'Pretendard', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }}
         .runner-bar {{
           display: flex;
           align-items: center;
           justify-content: space-between;
           gap: 8px;
-          min-height: 38px;
-          padding: 4px 12px;
-          border-radius: 10px;
-          background: rgba(37, 99, 235, 0.08);
-          border: 1px solid rgba(37, 99, 235, 0.25);
+          min-height: 40px;
+          padding: 4px 10px 4px 12px;
+          border-radius: 12px;
+          background: #EFF6FF;
+          border: 1px solid #BFDBFE;
           box-sizing: border-box;
         }}
         .runner-status {{
           font-size: 13px;
           font-weight: 600;
-          color: #1d4ed8;
+          color: #1D4ED8;
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
           flex: 1 1 auto;
         }}
-        .runner-retry {{
+        .runner-actions {{
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
           flex: 0 0 auto;
+        }}
+        .runner-retry,
+        .runner-stop {{
           height: 30px;
-          padding: 0 12px;
+          padding: 0 10px;
           border-radius: 8px;
-          border: 1px solid rgba(37, 99, 235, 0.45);
-          background: #2563eb;
-          color: #ffffff;
           font-size: 12.5px;
           font-weight: 600;
           cursor: pointer;
           white-space: nowrap;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
         }}
-        @media (prefers-color-scheme: dark) {{
-          .runner-bar {{
-            background: rgba(37, 99, 235, 0.2);
-            border-color: rgba(96, 165, 250, 0.45);
-          }}
-          .runner-status {{
-            color: #bfdbfe;
-          }}
+        .runner-retry {{
+          border: 1px solid #2563EB;
+          background: #2563EB;
+          color: #FFFFFF;
+        }}
+        .runner-stop {{
+          border: 1px solid #CBD5E1;
+          background: #FFFFFF;
+          color: #475569;
+        }}
+        .runner-stop:hover {{
+          border-color: #FCA5A5;
+          background: #FEF2F2;
+          color: #DC2626;
         }}
       </style>
     </head>
@@ -1978,8 +2193,11 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
           const STOP_SEQ = {int(stop_seq)};
           const STATUS_EL = document.getElementById("runner-status");
           const RETRY_EL = document.getElementById("runner-retry");
+          const STOP_EL = document.getElementById("runner-stop");
 
           function setStatus(msg) {{
+            const st = getState();
+            st.lastStatus = msg;
             if (STATUS_EL) STATUS_EL.textContent = msg;
           }}
 
@@ -2014,10 +2232,13 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
               host.__chemTtsState = {{
                 token: 0,
                 timerId: null,
+                startTimerId: null,
                 utterances: [],
                 statusListeners: [],
                 lastPayloadId: 0,
                 lastStopSeq: 0,
+                isPlaying: false,
+                lastStatus: "",
               }};
             }}
             if (!Array.isArray(host.__chemTtsState.statusListeners)) {{
@@ -2029,6 +2250,11 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
           function stopSpeech(showStoppedLabel) {{
             const state = getState();
             state.token += 1;
+            state.isPlaying = false;
+            if (state.startTimerId !== null && state.startTimerId !== undefined) {{
+              clearTimeout(state.startTimerId);
+              state.startTimerId = null;
+            }}
             if (state.timerId !== null && state.timerId !== undefined) {{
               clearTimeout(state.timerId);
               state.timerId = null;
@@ -2042,9 +2268,10 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
               if (window.speechSynthesis) window.speechSynthesis.cancel();
             }} catch (e) {{}}
             if (showStoppedLabel) {{
+              state.lastStatus = "■ 정지됨";
               const alive = [];
               for (const fn of state.statusListeners) {{
-                try {{ fn("⏹️ 정지됨"); alive.push(fn); }} catch (e) {{}}
+                try {{ fn("■ 정지됨"); alive.push(fn); }} catch (e) {{}}
               }}
               state.statusListeners = alive;
             }}
@@ -2090,17 +2317,25 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
 
           const TTS_RATE = {tts_rate:.2f};
 
-          function clickParentButtonByLabel(labelText) {{
-            if (!labelText) return false;
+          function clickParentButton(keyName, labelText) {{
             try {{
               const doc = window.parent.document;
-              const btns = Array.from(doc.querySelectorAll("button"));
-              const target = btns.find(
-                (b) => !b.disabled && b.innerText && b.innerText.includes(labelText)
-              );
-              if (target) {{
-                target.click();
-                return true;
+              if (keyName) {{
+                const byKey = doc.querySelector(".st-key-" + keyName + " button");
+                if (byKey && !byKey.disabled) {{
+                  byKey.click();
+                  return true;
+                }}
+              }}
+              if (labelText) {{
+                const btns = Array.from(doc.querySelectorAll("button"));
+                const target = btns.find(
+                  (b) => !b.disabled && b.innerText && b.innerText.includes(labelText)
+                );
+                if (target) {{
+                  target.click();
+                  return true;
+                }}
               }}
             }} catch (e) {{}}
             return false;
@@ -2133,23 +2368,29 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
 
             if (queue.length === 0) return;
 
+            state.isPlaying = true;
             let voice = pickKoreanVoice(synth);
 
             function finishSequence(finalPauseMs) {{
               if (state.token !== myToken) return;
-              if (payload.on_complete_button) {{
-                setStatus("⏭️ 다음 문항으로 이동 준비 중...");
+              if (payload.on_complete_button_key || payload.on_complete_button) {{
+                setStatus("⏭ 다음 문항으로 이동 중...");
                 const delay = finalPauseMs > 0 ? finalPauseMs : 1500;
                 state.timerId = setTimeout(() => {{
                   state.timerId = null;
                   if (state.token !== myToken) return;
-                  const clicked = clickParentButtonByLabel(payload.on_complete_button);
+                  state.isPlaying = false;
+                  const clicked = clickParentButton(
+                    payload.on_complete_button_key,
+                    payload.on_complete_button
+                  );
                   if (!clicked) {{
-                    setStatus("⏭️ '다음 문항 바로 듣기'를 눌러 계속하세요.");
+                    setStatus("⏭ '다음 문항'을 눌러 계속하세요.");
                   }}
                 }}, delay);
               }} else {{
-                setStatus("✅ 재생 완료");
+                state.isPlaying = false;
+                setStatus("✓ 재생 완료");
               }}
             }}
 
@@ -2192,6 +2433,7 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
                 if (!ev) return;
                 if (ev.error === "canceled" || ev.error === "interrupted") return;
                 if (ev.error === "not-allowed") {{
+                  state.isPlaying = false;
                   setStatus("브라우저 정책으로 자동 재생이 대기 중입니다.");
                   if (RETRY_EL) RETRY_EL.style.display = "inline-flex";
                   return;
@@ -2202,6 +2444,7 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
               try {{
                 synth.speak(utter);
               }} catch (e) {{
+                state.isPlaying = false;
                 setStatus("재생 버튼을 눌러 음성을 시작하세요.");
                 if (RETRY_EL) RETRY_EL.style.display = "inline-flex";
               }}
@@ -2226,13 +2469,28 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
           if (RETRY_EL && PAYLOAD) {{
             RETRY_EL.addEventListener("click", () => runPayload(PAYLOAD));
           }}
+          if (STOP_EL) {{
+            STOP_EL.addEventListener("click", () => {{
+              stopSpeech(true);
+              if (PAYLOAD && PAYLOAD.on_complete_button_key) {{
+                clickParentButton("btn_playlist_stop", "■ 정지");
+              }}
+            }});
+          }}
 
           if (PAYLOAD && PAYLOAD.id && state.lastPayloadId !== PAYLOAD.id) {{
             state.lastPayloadId = PAYLOAD.id;
-            setTimeout(() => runPayload(PAYLOAD), 100);
+            state.startTimerId = setTimeout(() => {{
+              state.startTimerId = null;
+              runPayload(PAYLOAD);
+            }}, 100);
           }} else if (PAYLOAD && PAYLOAD.id && state.lastPayloadId === PAYLOAD.id) {{
-            setStatus("🔊 다시 들으려면 재생을 누르세요");
-            if (RETRY_EL) RETRY_EL.style.display = "inline-flex";
+            if (state.isPlaying && state.lastStatus) {{
+              if (STATUS_EL) STATUS_EL.textContent = state.lastStatus;
+            }} else {{
+              if (STATUS_EL) STATUS_EL.textContent = state.lastStatus || "▶ 다시 들으려면 재생을 누르세요";
+              if (RETRY_EL) RETRY_EL.style.display = "inline-flex";
+            }}
           }} else if (!PAYLOAD && STOP_SEQ > 0 && state.lastStopSeq !== STOP_SEQ) {{
             state.lastStopSeq = STOP_SEQ;
             stopSpeech(true);
@@ -2269,10 +2527,11 @@ def main():
     st.session_state.setdefault("auto_speak_payload", None)
     st.session_state.setdefault("auto_speak_seq", 0)
     st.session_state.setdefault("force_stop_tts_seq", 0)
-    st.session_state.setdefault("deck_play_active", False)
-    st.session_state.setdefault("deck_play_ids", [])
-    st.session_state.setdefault("deck_play_idx", 0)
-    st.session_state.setdefault("deck_play_mode", "문제 + 정답")
+    st.session_state.setdefault("playlist_active", False)
+    st.session_state.setdefault("playlist_ids", [])
+    st.session_state.setdefault("playlist_index", 0)
+    st.session_state.setdefault("playlist_mode", PLAYLIST_MODE_ANSWER_MNEMONIC)
+    st.session_state.setdefault("current_card_id", None)
     st.session_state.setdefault("tts_rate", TTS_DEFAULT_RATE)
     st.session_state.setdefault("hints_cache", {})
     st.session_state.setdefault("mnemonic_cache", {})
@@ -2413,7 +2672,14 @@ def main():
         reset_card_view_state()
         history = st.session_state["card_history"]
         history_idx = 0
+        current_id = history[0] if history else None
+        st.session_state["current_card_id"] = current_id
         save_study_session_to_db(supabase)
+    else:
+        st.session_state["current_card_id"] = current_id
+
+    if st.session_state.get("deck_tts_mode") not in PLAYLIST_MODES:
+        st.session_state["deck_tts_mode"] = PLAYLIST_MODE_ANSWER_MNEMONIC
 
     remaining_random_count = len(
         [cid for cid in st.session_state.get("random_queue", []) if cid in cards_by_id]
@@ -2427,7 +2693,7 @@ def main():
             and st.session_state["draft_pick_mode_select"] != pick_mode
         )
     )
-    settings_expanded = bool(pending_before_open or st.session_state.get("deck_play_active"))
+    settings_expanded = bool(pending_before_open)
 
     # 상단 접이식 학습 설정 패널 (실제 문제 카드가 화면 상단에 가깝게 배치되도록 정돈)
     with st.expander(
@@ -2451,10 +2717,10 @@ def main():
             or draft_pick_mode != pick_mode
         )
         if has_pending_filter:
-            st.info("선택 변경됨 — '✅ 선택한 덱 적용'을 누르세요")
+            st.info("선택 변경됨 — '✓ 선택한 덱 적용'을 누르세요")
 
-        if st.button("✅ 선택한 덱 적용", key="apply_deck_filter", use_container_width=True):
-            stop_deck_autoplay()
+        if st.button("✓ 선택한 덱 적용", key="apply_deck_filter", use_container_width=True):
+            stop_playlist_autoplay()
             st.session_state["active_decks"] = list(draft_decks)
             st.session_state["pick_mode"] = draft_pick_mode
             reset_random_queue()
@@ -2470,19 +2736,20 @@ def main():
             )
             st.session_state["card_history"] = [first_card["id"]] if first_card else []
             st.session_state["history_index"] = 0
+            st.session_state["current_card_id"] = first_card["id"] if first_card else None
             reset_card_view_state()
             save_study_session_to_db(supabase)
             st.rerun()
 
         st.markdown("---")
         deck_tts_mode = st.radio(
-            "🎧 선택 덱 전체 듣기 방식",
-            ["문제 + 정답", "문제 + 암기 비법"],
+            "⟳ 덱 전체 듣기 방식",
+            PLAYLIST_MODES,
             horizontal=True,
             key="deck_tts_mode",
         )
         only_with_mnemonic = False
-        if deck_tts_mode == "문제 + 암기 비법":
+        if deck_tts_mode == PLAYLIST_MODE_ANSWER_MNEMONIC:
             only_with_mnemonic = st.checkbox(
                 "암기 비법이 저장된 문항만 듣기",
                 value=False,
@@ -2494,62 +2761,51 @@ def main():
             only_with_mnemonic=only_with_mnemonic,
         )
         playable_count = len(playable_cards)
-        if deck_tts_mode == "문제 + 암기 비법":
+        if deck_tts_mode == PLAYLIST_MODE_ANSWER_MNEMONIC:
             if only_with_mnemonic:
-                st.caption(f"재생 대상 {playable_count}문항 (암기 비법 저장 문항만 · 1.8초 간격)")
+                st.caption(
+                    f"현재 문제부터 {playable_count}문항 재생 (암기비법 저장 문항만 · {TTS_DECK_CARD_PAUSE_MS / 1000:.1f}초 간격)"
+                )
             else:
                 st.caption(
-                    f"재생 대상 {playable_count}문항 (비법 저장 {mnemonic_saved_count}/{len(filtered_cards)} · 미저장 시 정답 대체)"
+                    f"현재 문제부터 {playable_count}문항 재생 (비법 저장 {mnemonic_saved_count}/{len(filtered_cards)} · 미저장 시 정답만 재생)"
                 )
         else:
-            st.caption(f"재생 대상 {playable_count}문항 · 문항 간 1.8초 간격")
+            st.caption(
+                f"현재 문제부터 {playable_count}문항 재생 (정답 + 해답/힌트 보충 · {TTS_DECK_CARD_PAUSE_MS / 1000:.1f}초 간격)"
+            )
 
         col_dp_start, col_dp_stop = st.columns(2)
         with col_dp_start:
             if st.button(
-                "🎧 선택 덱 전체 듣기",
+                "⟳ 덱 전체 듣기",
                 disabled=(playable_count == 0),
                 key="btn_deck_play_start",
                 use_container_width=True,
             ):
-                playable_ids = [c["id"] for c in playable_cards]
-                st.session_state["deck_play_active"] = True
-                st.session_state["deck_play_ids"] = playable_ids
-                st.session_state["deck_play_idx"] = 0
-                st.session_state["deck_play_mode"] = deck_tts_mode
-                sync_card_for_deck_play(
-                    cards_by_id[playable_ids[0]],
-                    deck_tts_mode,
-                    pos=1,
-                    total=len(playable_ids),
-                    reset_history=True,
+                playlist_ids = build_deck_playlist_ids(
+                    filtered_cards,
+                    playable_cards,
+                    current_card_id=st.session_state.get("current_card_id"),
                 )
-                st.rerun()
+                if playlist_ids:
+                    st.session_state["playlist_active"] = True
+                    st.session_state["playlist_ids"] = playlist_ids
+                    st.session_state["playlist_index"] = 0
+                    st.session_state["playlist_mode"] = deck_tts_mode
+                    sync_card_for_playlist(
+                        cards_by_id[playlist_ids[0]],
+                        deck_tts_mode,
+                        pos=1,
+                        total=len(playlist_ids),
+                        supabase=supabase,
+                        reset_history=False,
+                    )
+                    st.rerun()
         with col_dp_stop:
-            if st.button("⏹️ 듣기 정지", key="btn_deck_play_stop", use_container_width=True):
-                stop_deck_autoplay()
+            if st.button("■ 정지", key="btn_deck_play_stop", use_container_width=True):
+                stop_playlist_autoplay()
                 st.rerun()
-
-        if st.session_state.get("deck_play_active"):
-            dp_ids = [cid for cid in st.session_state.get("deck_play_ids", []) if cid in cards_by_id]
-            dp_idx = st.session_state.get("deck_play_idx", 0)
-            dp_mode = st.session_state.get("deck_play_mode", deck_tts_mode)
-            if dp_ids and 0 <= dp_idx < len(dp_ids):
-                st.caption(f"🔊 전체 듣기 진행 중: {dp_idx + 1} / {len(dp_ids)}문항 ({dp_mode})")
-                if dp_idx < len(dp_ids) - 1:
-                    if st.button("⏭️ 다음 문항 바로 듣기", key="btn_deck_play_next", use_container_width=True):
-                        next_idx = dp_idx + 1
-                        st.session_state["deck_play_idx"] = next_idx
-                        sync_card_for_deck_play(
-                            cards_by_id[dp_ids[next_idx]],
-                            dp_mode,
-                            pos=next_idx + 1,
-                            total=len(dp_ids),
-                            reset_history=False,
-                        )
-                        st.rerun()
-            else:
-                st.session_state["deck_play_active"] = False
 
         st.markdown("---")
         st.slider(
@@ -2560,15 +2816,52 @@ def main():
             key="tts_rate",
         )
         show_individual_tts = st.toggle(
-            "🔊 개별 듣기 버튼 보기 (문제·정답·힌트·비법)",
+            "개별 듣기 버튼 보기 (문제·정답·힌트·비법)",
             value=False,
             key="show_individual_tts",
         )
+
+    # 활성 덱 전체 듣기 진행 바 (설정 패널 외부에 상시 마운트하여 자동 다음 문항 전환 안정화)
+    if st.session_state.get("playlist_active"):
+        pl_ids = [cid for cid in st.session_state.get("playlist_ids", []) if cid in cards_by_id]
+        pl_idx = st.session_state.get("playlist_index", 0)
+        pl_mode = st.session_state.get("playlist_mode", PLAYLIST_MODE_ANSWER_MNEMONIC)
+        if pl_ids and 0 <= pl_idx < len(pl_ids):
+            st.markdown(
+                f'<div class="playlist-banner"><span>⟳ 덱 전체 듣기 ({pl_idx + 1} / {len(pl_ids)})</span><span>{html.escape(pl_mode)}</span></div>',
+                unsafe_allow_html=True,
+            )
+            col_pl_next, col_pl_stop = st.columns(2)
+            with col_pl_next:
+                if st.button(
+                    "⏭ 다음 문항",
+                    key="btn_playlist_next",
+                    disabled=(pl_idx >= len(pl_ids) - 1),
+                    use_container_width=True,
+                ):
+                    next_idx = pl_idx + 1
+                    st.session_state["playlist_index"] = next_idx
+                    sync_card_for_playlist(
+                        cards_by_id[pl_ids[next_idx]],
+                        pl_mode,
+                        pos=next_idx + 1,
+                        total=len(pl_ids),
+                        supabase=supabase,
+                        reset_history=False,
+                    )
+                    st.rerun()
+            with col_pl_stop:
+                if st.button("■ 정지", key="btn_playlist_stop", use_container_width=True):
+                    stop_playlist_autoplay()
+                    st.rerun()
+        else:
+            st.session_state["playlist_active"] = False
 
     if st.session_state.pop("random_queue_round_notice", False):
         st.info("🔄 선택한 덱의 모든 문제를 다 풀어 새 순서로 다시 출제합니다")
 
     card = cards_by_id[history[history_idx]]
+    st.session_state["current_card_id"] = card["id"]
     saved_hints = get_saved_study_aid(card, "hints")
     saved_mnemonic = get_saved_study_aid(card, "mnemonic")
 
@@ -2598,7 +2891,7 @@ def main():
     )
     if show_individual_tts:
         render_tts_button(
-            label="🔊 문제 듣기",
+            label="▶ 문제 듣기",
             text=card["question"],
             prefix_label="문제.",
             control_id=f"question-{card['id']}",
@@ -2610,7 +2903,7 @@ def main():
         st.markdown(
             f"""
             <div class="study-card card-answer">
-                <div class="card-section-tag tag-answer">✅ 정답</div>
+                <div class="card-section-tag tag-answer">✓ 정답</div>
                 <div class="answer-body">{safe_answer}</div>
             </div>
             """,
@@ -2618,7 +2911,7 @@ def main():
         )
         if show_individual_tts:
             render_tts_button(
-                label="🔊 정답 듣기",
+                label="▶ 정답 듣기",
                 text=card["answer"],
                 prefix_label="정답.",
                 control_id=f"answer-{card['id']}",
@@ -2650,7 +2943,7 @@ def main():
                 )
                 if show_individual_tts:
                     render_tts_button(
-                        label=f"🔊 {lvl}단계 듣기",
+                        label=f"▶ {lvl}단계 듣기",
                         text=hint_val,
                         prefix_label=f"힌트 {lvl}단계.",
                         control_id=f"hint-{card['id']}-{lvl}",
@@ -2691,7 +2984,7 @@ def main():
                     st.markdown(recall_check)
             if show_individual_tts and mnemonic_tts_segments:
                 render_tts_button(
-                    label="🔊 암기 비법 듣기",
+                    label="▶ 암기 비법 듣기",
                     segments=mnemonic_tts_segments,
                     control_id=f"mnemonic-{card['id']}",
                 )
@@ -2765,7 +3058,7 @@ def main():
             col_dc_exec, col_dc_cancel = st.columns(2)
             with col_dc_exec:
                 if st.button(
-                    "🗑️ 삭제 확정",
+                    "− 삭제 확정",
                     disabled=(not confirm_del_card),
                     key=f"exec_del_card_{card['id']}",
                     use_container_width=True,
@@ -2785,19 +3078,25 @@ def main():
                         if not remaining_cards:
                             st.session_state["card_history"] = []
                             st.session_state["history_index"] = 0
+                            st.session_state["current_card_id"] = None
                         elif old_idx < len(new_history):
                             st.session_state["card_history"] = new_history
                             st.session_state["history_index"] = old_idx
+                            st.session_state["current_card_id"] = new_history[old_idx]
                         else:
                             next_card = pick_next_card(remaining_cards, pick_mode, None)
                             if next_card is not None:
                                 new_history.append(next_card["id"])
                             st.session_state["card_history"] = new_history
-                            st.session_state["history_index"] = max(0, len(new_history) - 1)
+                            new_idx = max(0, len(new_history) - 1)
+                            st.session_state["history_index"] = new_idx
+                            st.session_state["current_card_id"] = (
+                                new_history[new_idx] if new_history else None
+                            )
 
                         reset_card_view_state()
                         save_study_session_to_db(supabase)
-                        st.session_state["card_crud_success"] = "🗑️ 문제를 삭제하고 다음 문제로 이동했습니다."
+                        st.session_state["card_crud_success"] = "문제를 삭제하고 다음 문제로 이동했습니다."
                     st.rerun()
             with col_dc_cancel:
                 if st.button(
@@ -2929,28 +3228,12 @@ def main():
     # 2) 조작 버튼 그룹 모음 (카드 묶음 아래쪽에 균형 배치)
     # ==========================================================
     with st.container(key="quiz_action_buttons"):
-        # 현재 문제 연속 듣기 + 화면 연동: [🔊 문제 + 정답] [🔊 문제 + 암기 비법]
-        col_qa, col_qm = st.columns(2)
-        with col_qa:
-            if st.button("🔊 문제 + 정답", key=f"btn_qa_tts_{card['id']}", use_container_width=True):
-                st.session_state["deck_play_active"] = False
-                st.session_state["show_answer"] = True
-                qa_segments = build_section_tts_segments(
-                    card["question"],
-                    prefix_label="문제.",
-                    status="🔊 문제 읽는 중...",
-                    end_pause_ms=TTS_SECTION_PAUSE_MS,
-                ) + build_section_tts_segments(
-                    card["answer"],
-                    prefix_label="정답.",
-                    status="🔊 정답 읽는 중...",
-                    end_pause_ms=0,
-                )
-                queue_auto_speak(qa_segments)
-                st.rerun()
+        # 현재 문제 조합 듣기 + 화면 연동: [▶ 정답+암기비법] [▶ 정답+해답]
+        col_qm, col_qa = st.columns(2)
         with col_qm:
-            if st.button("🔊 문제 + 암기 비법", key=f"btn_qm_tts_{card['id']}", use_container_width=True):
-                st.session_state["deck_play_active"] = False
+            if st.button("▶ 정답+암기비법", key=f"btn_qm_tts_{card['id']}", use_container_width=True):
+                st.session_state["playlist_active"] = False
+                st.session_state["show_answer"] = True
                 current_m = (
                     st.session_state.get("mnemonic_data")
                     if (
@@ -2978,36 +3261,65 @@ def main():
                             current_m = result
 
                 st.session_state["show_mnemonic"] = True
-                if current_m and "error" not in current_m:
-                    m_segs = build_mnemonic_tts_segments(
-                        current_m,
-                        status="🔊 암기 비법 읽는 중...",
-                        end_pause_ms=0,
+                qm_segments = build_combo_tts_segments(
+                    card=card,
+                    mode=PLAYLIST_MODE_ANSWER_MNEMONIC,
+                    mnemonic_data=current_m if (current_m and "error" not in current_m) else None,
+                    question_prefix="문제.",
+                    status_prefix="▶ 정답+암기비법",
+                    final_pause_ms=0,
+                )
+                if qm_segments:
+                    queue_auto_speak(qm_segments)
+                st.rerun()
+        with col_qa:
+            if st.button("▶ 정답+해답", key=f"btn_qa_tts_{card['id']}", use_container_width=True):
+                st.session_state["playlist_active"] = False
+                st.session_state["show_answer"] = True
+                current_h = (
+                    st.session_state.get("hints_data")
+                    if (
+                        st.session_state.get("hints_data")
+                        and "error" not in st.session_state.get("hints_data", {})
                     )
-                    if m_segs:
-                        qm_segments = (
-                            build_section_tts_segments(
-                                card["question"],
-                                prefix_label="문제.",
-                                status="🔊 문제 읽는 중...",
-                                end_pause_ms=TTS_SECTION_PAUSE_MS,
-                            )
-                            + m_segs
+                    else saved_hints
+                )
+                if current_h and "error" not in current_h:
+                    max_filled = max(
+                        (lvl for lvl in (1, 2, 3) if str(current_h.get(f"hint{lvl}", "")).strip()),
+                        default=0,
+                    )
+                    if max_filled > 0:
+                        st.session_state["hints_data"] = current_h
+                        if not st.session_state.get("hints_source"):
+                            st.session_state["hints_source"] = "saved"
+                        st.session_state["hint_level"] = max(
+                            st.session_state["hint_level"], max_filled
                         )
-                        queue_auto_speak(qm_segments)
+                qa_segments = build_combo_tts_segments(
+                    card=card,
+                    mode=PLAYLIST_MODE_ANSWER_SOLUTION,
+                    hints_data=current_h if (current_h and "error" not in current_h) else None,
+                    question_prefix="문제.",
+                    status_prefix="▶ 정답+해답",
+                    final_pause_ms=0,
+                )
+                if qa_segments:
+                    queue_auto_speak(qa_segments)
                 st.rerun()
 
-        # 학습 도우미 2열 가로 그룹: [💡 힌트 보기] [🧠 암기 비법]
+        # 학습 도우미 2열 가로 그룹: [힌트 (x/3)] [암기 비법]
         hint_btn_label = (
-            f"💡 힌트 💾 ({st.session_state['hint_level']}/3)"
+            f"힌트 ({st.session_state['hint_level']}/3) · 저장"
             if saved_hints
-            else f"💡 힌트 보기 ({st.session_state['hint_level']}/3)"
+            else f"힌트 ({st.session_state['hint_level']}/3)"
         )
-        mnemonic_btn_label = "🧠 암기 비법 💾" if saved_mnemonic else "🧠 암기 비법"
+        mnemonic_btn_label = "암기 비법 · 저장" if saved_mnemonic else "암기 비법"
 
         col_h, col_m = st.columns(2)
         with col_h:
             if st.button(hint_btn_label, key=f"btn_hint_{card['id']}", use_container_width=True):
+                stop_playlist_autoplay()
                 if st.session_state["hints_data"] is None or "error" in st.session_state["hints_data"]:
                     if saved_hints is not None:
                         st.session_state["hints_data"] = saved_hints
@@ -3033,6 +3345,7 @@ def main():
 
         with col_m:
             if st.button(mnemonic_btn_label, key=f"btn_mnemonic_{card['id']}", use_container_width=True):
+                stop_playlist_autoplay()
                 if (
                     st.session_state["show_mnemonic"]
                     and st.session_state["mnemonic_data"]
@@ -3057,19 +3370,20 @@ def main():
                     st.session_state["show_mnemonic"] = True
                 st.rerun()
 
-        # 정답 확인 버튼 (핵심 액션 — 전체 너비 슬레이트 블루 강조)
+        # 정답 보기/숨기기 버튼 (핵심 학습 액션 — 전체 너비 슬레이트 블루 채움)
         if st.button(
-            "🙈 정답 숨기기" if st.session_state["show_answer"] else "📖 정답 확인",
+            "정답 숨기기" if st.session_state["show_answer"] else "정답 보기",
             key="btn_toggle_answer",
             use_container_width=True,
         ):
+            stop_playlist_autoplay()
             st.session_state["show_answer"] = not st.session_state["show_answer"]
             st.rerun()
 
-        # 채점 2열 가로 그룹 (핵심 액션): [✅ 맞았어요] [❌ 틀렸어요]
+        # 판정 2열 가로 그룹 (핵심 학습 액션): [✓ 정답] [✕ 오답]
         col_ok, col_no = st.columns(2)
         with col_ok:
-            if st.button("✅ 맞았어요", key="btn_mark_correct", use_container_width=True):
+            if st.button("✓ 정답", key="btn_mark_correct", use_container_width=True):
                 used_hints = st.session_state["hint_level"]
                 base_pts = {0: 10, 1: 8, 2: 6, 3: 4}.get(used_hints, 4)
                 new_combo = st.session_state["combo"] + 1
@@ -3084,7 +3398,7 @@ def main():
                 st.rerun()
 
         with col_no:
-            if st.button("❌ 틀렸어요", key="btn_mark_wrong", use_container_width=True):
+            if st.button("✕ 오답", key="btn_mark_wrong", use_container_width=True):
                 st.session_state["score"] = max(0, st.session_state["score"] - 2)
                 st.session_state["combo"] = 0
                 st.session_state["solved_count"] += 1
@@ -3093,42 +3407,46 @@ def main():
                 advance_to_next_card(filtered_cards, pick_mode, card["id"], supabase=supabase)
                 st.rerun()
 
-        # 이동 2열 가로 그룹: [⬅️ 이전 문제] [➡️ 다음 문제]
+        # 탐색 2열 가로 그룹: [← 이전] [→ 다음]
         col_prev, col_next = st.columns(2)
         with col_prev:
-            if st.button("⬅️ 이전 문제", disabled=(history_idx <= 0), use_container_width=True):
-                stop_deck_autoplay()
-                st.session_state["history_index"] = history_idx - 1
+            if st.button("← 이전", key="btn_prev_card", disabled=(history_idx <= 0), use_container_width=True):
+                stop_playlist_autoplay()
+                new_idx = history_idx - 1
+                st.session_state["history_index"] = new_idx
+                st.session_state["current_card_id"] = history[new_idx]
                 reset_card_view_state()
                 save_study_session_to_db(supabase)
                 st.rerun()
         with col_next:
-            if st.button("➡️ 다음 문제", use_container_width=True):
+            if st.button("→ 다음", key="btn_next_card", use_container_width=True):
                 advance_to_next_card(filtered_cards, pick_mode, card["id"], supabase=supabase)
                 st.rerun()
 
         st.markdown('<div class="btn-group-sep">편집 · 관리</div>', unsafe_allow_html=True)
 
-        # 직접 입력 / 수정 2열 가로 그룹
+        # 수정 2열 가로 그룹: [✎ 힌트 수정] [✎ 비법 수정]
         col_eh, col_em = st.columns(2)
         with col_eh:
             if st.button(
-                "✖️ 힌트 입력 닫기" if st.session_state["edit_hints_open"] else "✏️ 힌트 입력/수정",
+                "✕ 힌트 닫기" if st.session_state["edit_hints_open"] else "✎ 힌트 수정",
                 key=f"toggle_edit_hints_{card['id']}",
                 use_container_width=True,
             ):
+                stop_playlist_autoplay()
                 st.session_state["edit_hints_open"] = not st.session_state["edit_hints_open"]
                 st.rerun()
         with col_em:
             if st.button(
-                "✖️ 비법 입력 닫기" if st.session_state["edit_mnemonic_open"] else "✏️ 비법 입력/수정",
+                "✕ 비법 닫기" if st.session_state["edit_mnemonic_open"] else "✎ 비법 수정",
                 key=f"toggle_edit_mnemonic_{card['id']}",
                 use_container_width=True,
             ):
+                stop_playlist_autoplay()
                 st.session_state["edit_mnemonic_open"] = not st.session_state["edit_mnemonic_open"]
                 st.rerun()
 
-        # 힌트 삭제 / 비법 삭제 2열 가로 그룹 (입력/수정 행 바로 아래, 은은한 레드 톤)
+        # 삭제 2열 가로 그룹 (수정 행 바로 아래, 은은한 레드 톤 #DC2626): [− 힌트 삭제] [− 비법 삭제]
         has_deletable_hints = bool(saved_hints) or bool(
             hints_data and "error" not in hints_data and st.session_state["hint_level"] >= 1
         )
@@ -3138,11 +3456,12 @@ def main():
         col_dh, col_dm = st.columns(2)
         with col_dh:
             if st.button(
-                "🗑️ 힌트 삭제",
+                "− 힌트 삭제",
                 key=f"del_hints_{card['id']}",
                 disabled=(not has_deletable_hints),
                 use_container_width=True,
             ):
+                stop_playlist_autoplay()
                 del_err = delete_study_aid_from_db(supabase, card, "hints")
                 st.session_state["hints_data"] = None
                 st.session_state["hints_source"] = None
@@ -3156,11 +3475,12 @@ def main():
                 st.rerun()
         with col_dm:
             if st.button(
-                "🗑️ 비법 삭제",
+                "− 비법 삭제",
                 key=f"del_mnemonic_{card['id']}",
                 disabled=(not has_deletable_mnemonic),
                 use_container_width=True,
             ):
+                stop_playlist_autoplay()
                 del_err = delete_study_aid_from_db(supabase, card, "mnemonic")
                 st.session_state["mnemonic_data"] = None
                 st.session_state["mnemonic_source"] = None
@@ -3173,24 +3493,26 @@ def main():
                     st.session_state["db_save_warning"] = del_err
                 st.rerun()
 
-        # 현재 문제 관리 2열 가로 그룹: [✏️ 문제·정답 수정] [🗑️ 문제 삭제]
+        # 현재 문제 관리 2열 가로 그룹: [✎ 문제 수정] [− 문제 삭제]
         col_ec, col_dc = st.columns(2)
         with col_ec:
             if st.button(
-                "✖️ 문제 수정 닫기" if st.session_state["edit_card_open"] else "✏️ 문제·정답 수정",
+                "✕ 수정 닫기" if st.session_state["edit_card_open"] else "✎ 문제 수정",
                 key=f"toggle_edit_card_{card['id']}",
                 use_container_width=True,
             ):
+                stop_playlist_autoplay()
                 st.session_state["edit_card_open"] = not st.session_state["edit_card_open"]
                 if st.session_state["edit_card_open"]:
                     st.session_state["delete_card_confirm_open"] = False
                 st.rerun()
         with col_dc:
             if st.button(
-                "✖️ 삭제 취소" if st.session_state["delete_card_confirm_open"] else "🗑️ 문제 삭제",
+                "✕ 삭제 취소" if st.session_state["delete_card_confirm_open"] else "− 문제 삭제",
                 key=f"toggle_del_card_{card['id']}",
                 use_container_width=True,
             ):
+                stop_playlist_autoplay()
                 st.session_state["delete_card_confirm_open"] = not st.session_state["delete_card_confirm_open"]
                 if st.session_state["delete_card_confirm_open"]:
                     st.session_state["edit_card_open"] = False
