@@ -1,3 +1,4 @@
+import hashlib
 import html
 import json
 import os
@@ -200,6 +201,15 @@ def get_secret(key: str, default: str = "") -> str:
     return os.environ.get(key, default)
 
 
+def get_study_session_key() -> str:
+    explicit_key = get_secret("STUDY_SESSION_KEY", "").strip()
+    if explicit_key:
+        return explicit_key
+    app_password = get_secret("APP_PASSWORD", "default-owner")
+    digest = hashlib.sha256(f"chem-safety-game:{app_password}".encode("utf-8")).hexdigest()[:24]
+    return f"owner_{digest}"
+
+
 def check_owner_login() -> bool:
     app_password = get_secret("APP_PASSWORD", "")
     if not app_password:
@@ -207,10 +217,14 @@ def check_owner_login() -> bool:
         st.stop()
 
     if st.session_state.get("authenticated") is True:
+        st.session_state.setdefault("session_key", get_study_session_key())
         return True
 
     st.title("🔒 개인 전용 접속")
     st.caption("산업안전지도사 화공분야 게임형 학습 시스템")
+
+    if st.session_state.get("session_sync_warning"):
+        st.warning(st.session_state.pop("session_sync_warning"))
 
     with st.form("login_form"):
         pw = st.text_input("접속 비밀번호", type="password", placeholder="비밀번호를 입력하세요")
@@ -219,6 +233,8 @@ def check_owner_login() -> bool:
     if submitted:
         if pw == app_password:
             st.session_state["authenticated"] = True
+            st.session_state["session_key"] = get_study_session_key()
+            st.session_state["study_session_restored"] = False
             st.rerun()
         else:
             st.error("비밀번호가 일치하지 않습니다.")
@@ -594,6 +610,221 @@ def delete_flashcard_from_db(supabase: Client, card_id: int) -> str | None:
     return None
 
 
+def parse_json_list(raw_value) -> list:
+    if isinstance(raw_value, list):
+        return list(raw_value)
+    if isinstance(raw_value, str) and raw_value.strip():
+        try:
+            parsed = json.loads(raw_value)
+            if isinstance(parsed, list):
+                return parsed
+        except json.JSONDecodeError:
+            return []
+    return []
+
+
+def _coerce_int_id(val) -> int | None:
+    if isinstance(val, bool) or val is None:
+        return None
+    if isinstance(val, int):
+        return val
+    try:
+        return int(str(val).strip())
+    except (ValueError, TypeError):
+        return None
+
+
+def build_study_session_payload() -> dict:
+    history = [cid for cid in (st.session_state.get("card_history") or []) if _coerce_int_id(cid) is not None]
+    history_idx = int(st.session_state.get("history_index", 0) or 0)
+    if history:
+        history_idx = min(max(0, history_idx), len(history) - 1)
+    else:
+        history_idx = 0
+
+    current_card_id = history[history_idx] if history else None
+    active_decks = list(st.session_state.get("active_decks", []))
+    selected_decks = list(st.session_state.get("deck_multiselect", active_decks))
+    quiz_mode = str(st.session_state.get("pick_mode", "랜덤 출제"))
+    random_queue = [
+        cid for cid in (st.session_state.get("random_queue") or []) if _coerce_int_id(cid) is not None
+    ]
+
+    return {
+        "session_key": st.session_state.get("session_key") or get_study_session_key(),
+        "selected_decks": selected_decks,
+        "active_decks": active_decks,
+        "quiz_mode": quiz_mode,
+        "current_card_id": current_card_id,
+        "card_history": history,
+        "history_index": history_idx,
+        "random_queue": random_queue,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def save_study_session_to_db(supabase: Client) -> str | None:
+    payload = build_study_session_payload()
+    try:
+        supabase.table("study_sessions").upsert(
+            payload,
+            on_conflict="session_key",
+        ).execute()
+        st.session_state["session_sync_warning"] = None
+        return None
+    except Exception as exc:
+        msg = f"학습 세션 저장(`public.study_sessions`) 중 오류가 발생했습니다: {exc}"
+        st.session_state["session_sync_warning"] = msg
+        return msg
+
+
+def delete_study_session_from_db(supabase: Client, session_key: str) -> str | None:
+    try:
+        supabase.table("study_sessions").delete().eq("session_key", session_key).execute()
+        return None
+    except Exception as exc:
+        return f"DB 학습 세션 초기화(`public.study_sessions`) 중 오류가 발생했습니다: {exc}"
+
+
+def restore_study_session_from_db(
+    supabase: Client,
+    all_cards: list[dict],
+    deck_options: list[str],
+) -> bool:
+    """로그인 직후 public.study_sessions에서 저장된 학습 진행 상태를 복원한다."""
+    session_key = st.session_state.get("session_key") or get_study_session_key()
+    st.session_state["session_key"] = session_key
+
+    try:
+        res = (
+            supabase.table("study_sessions")
+            .select(
+                "session_key, selected_decks, active_decks, quiz_mode, "
+                "current_card_id, card_history, history_index, random_queue, updated_at"
+            )
+            .eq("session_key", session_key)
+            .limit(1)
+            .execute()
+        )
+    except Exception as exc:
+        st.session_state["session_sync_warning"] = (
+            f"이전 학습 세션 조회(`public.study_sessions`)에 실패했습니다: {exc}"
+        )
+        st.session_state["study_session_restored"] = True
+        return False
+
+    rows = res.data or []
+    if not rows:
+        st.session_state["study_session_restored"] = True
+        return False
+
+    row = rows[0]
+    valid_decks = set(deck_options)
+    restored_active = [d for d in parse_json_list(row.get("active_decks")) if d in valid_decks]
+    restored_selected = [d for d in parse_json_list(row.get("selected_decks")) if d in valid_decks]
+
+    raw_mode = str(row.get("quiz_mode") or "랜덤 출제")
+    restored_mode = raw_mode if raw_mode in ("랜덤 출제", "오답/취약 우선") else "랜덤 출제"
+
+    all_cards_by_id = {c["id"]: c for c in all_cards}
+    scoped_ids = (
+        set(all_cards_by_id.keys())
+        if not restored_active
+        else {c["id"] for c in all_cards if c.get("deck_name") in restored_active}
+    )
+
+    # DB에서 삭제되었거나 현재 활성 덱 범위를 벗어난 ID는 안전하게 걸러냄
+    raw_history = [_coerce_int_id(x) for x in parse_json_list(row.get("card_history"))]
+    restored_history = [cid for cid in raw_history if cid is not None and cid in scoped_ids]
+
+    saved_current_id = _coerce_int_id(row.get("current_card_id"))
+    saved_idx = _coerce_int_id(row.get("history_index"))
+    if saved_idx is None:
+        saved_idx = 0
+
+    if saved_current_id is not None and saved_current_id in scoped_ids:
+        if 0 <= saved_idx < len(restored_history) and restored_history[saved_idx] == saved_current_id:
+            restored_idx = saved_idx
+        elif saved_current_id in restored_history:
+            matches = [i for i, cid in enumerate(restored_history) if cid == saved_current_id]
+            restored_idx = min(matches, key=lambda i: abs(i - saved_idx))
+        else:
+            restored_history.append(saved_current_id)
+            restored_idx = len(restored_history) - 1
+    elif restored_history:
+        restored_idx = min(max(0, saved_idx), len(restored_history) - 1)
+    else:
+        restored_idx = 0
+
+    raw_queue = [_coerce_int_id(x) for x in parse_json_list(row.get("random_queue"))]
+    restored_queue = [cid for cid in raw_queue if cid is not None and cid in scoped_ids]
+
+    st.session_state["active_decks"] = restored_active
+    st.session_state["deck_multiselect"] = restored_selected
+    st.session_state["pick_mode"] = restored_mode
+    st.session_state["card_history"] = restored_history
+    st.session_state["history_index"] = restored_idx
+    st.session_state["random_queue"] = restored_queue
+    st.session_state["random_queue_scope"] = tuple(sorted(restored_active))
+    st.session_state["random_queue_round_notice"] = False
+    reset_card_view_state()
+    st.session_state["study_session_restored"] = True
+    st.session_state["session_restored_notice"] = bool(restored_history)
+    return True
+
+
+def clear_browser_study_session() -> None:
+    """브라우저 st.session_state만 초기화한다(DB study_sessions는 유지)."""
+    keys_to_clear = [
+        "authenticated",
+        "study_session_restored",
+        "session_restored_notice",
+        "session_sync_warning",
+        "score",
+        "combo",
+        "solved_count",
+        "correct_session",
+        "show_answer",
+        "hint_level",
+        "hints_data",
+        "hints_source",
+        "edit_hints_open",
+        "hints_save_success",
+        "hints_delete_success",
+        "show_mnemonic",
+        "mnemonic_data",
+        "mnemonic_source",
+        "edit_mnemonic_open",
+        "mnemonic_save_success",
+        "mnemonic_delete_success",
+        "edit_card_open",
+        "delete_card_confirm_open",
+        "card_crud_success",
+        "card_crud_error",
+        "auto_speak_payload",
+        "auto_speak_seq",
+        "force_stop_tts_seq",
+        "deck_play_active",
+        "deck_play_ids",
+        "deck_play_idx",
+        "deck_play_mode",
+        "hints_cache",
+        "mnemonic_cache",
+        "db_save_warning",
+        "active_decks",
+        "deck_multiselect",
+        "pick_mode",
+        "card_history",
+        "history_index",
+        "random_queue",
+        "random_queue_scope",
+        "random_queue_round_notice",
+        "logout_reset_db_session",
+    ]
+    for key in keys_to_clear:
+        st.session_state.pop(key, None)
+
+
 def reset_card_view_state() -> None:
     st.session_state["show_answer"] = False
     st.session_state["hint_level"] = 0
@@ -709,7 +940,12 @@ def sync_card_for_deck_play(
     queue_auto_speak(segments, on_complete_button=on_complete_btn)
 
 
-def advance_to_next_card(filtered_cards: list[dict], pick_mode: str, current_card_id: int | None) -> None:
+def advance_to_next_card(
+    filtered_cards: list[dict],
+    pick_mode: str,
+    current_card_id: int | None,
+    supabase: Client | None = None,
+) -> None:
     stop_deck_autoplay()
     history = st.session_state["card_history"]
     idx = st.session_state["history_index"]
@@ -723,6 +959,8 @@ def advance_to_next_card(filtered_cards: list[dict], pick_mode: str, current_car
             st.session_state["history_index"] = len(history) - 1
 
     reset_card_view_state()
+    if supabase is not None:
+        save_study_session_to_db(supabase)
 
 
 def clean_text_for_tts(text: str) -> str:
@@ -1602,6 +1840,10 @@ def main():
     st.session_state.setdefault("delete_card_confirm_open", False)
     st.session_state.setdefault("card_crud_success", None)
     st.session_state.setdefault("card_crud_error", None)
+    st.session_state.setdefault("session_key", get_study_session_key())
+    st.session_state.setdefault("study_session_restored", False)
+    st.session_state.setdefault("session_restored_notice", False)
+    st.session_state.setdefault("session_sync_warning", None)
 
     supabase = init_supabase()
     try:
@@ -1609,6 +1851,12 @@ def main():
     except Exception as exc:
         st.error(f"Supabase `flashcards` 데이터를 불러오지 못했습니다: {exc}")
         return
+
+    deck_options = sorted({c["deck_name"] for c in all_cards if c.get("deck_name")})
+
+    # 로그인 직후 또는 세션 만료 재접속 시 public.study_sessions에서 이전 학습 상태 자동 복원
+    if all_cards and not st.session_state.get("study_session_restored", False):
+        restore_study_session_from_db(supabase, all_cards, deck_options)
 
     # 상단 지표 가로 1줄 3열 고정 (모바일 갤럭시 S25+ 최적화)
     acc = (
@@ -1636,7 +1884,10 @@ def main():
         unsafe_allow_html=True,
     )
 
-    deck_options = sorted({c["deck_name"] for c in all_cards if c.get("deck_name")})
+    if st.session_state.pop("session_restored_notice", False):
+        st.info("🔄 이전 학습 진행 상태를 이어서 복원했습니다.")
+    if st.session_state.get("session_sync_warning"):
+        st.warning(st.session_state["session_sync_warning"])
 
     # 새 문제 추가 (접이식 관리 패널 — 빈 테이블에서도 추가 가능)
     with st.expander("➕ 새 문제 추가", expanded=False):
@@ -1684,6 +1935,7 @@ def main():
                 if add_err:
                     st.error(add_err)
                 else:
+                    save_study_session_to_db(supabase)
                     st.session_state["card_crud_success"] = (
                         f"✅ 새 문제를 '{target_deck}' 덱에 추가했습니다."
                     )
@@ -1748,6 +2000,7 @@ def main():
             st.session_state["card_history"] = [first_card["id"]] if first_card else []
             st.session_state["history_index"] = 0
             reset_card_view_state()
+            save_study_session_to_db(supabase)
             st.rerun()
 
     active_decks = st.session_state["active_decks"]
@@ -1778,6 +2031,7 @@ def main():
         reset_card_view_state()
         history = st.session_state["card_history"]
         history_idx = 0
+        save_study_session_to_db(supabase)
 
     remaining_random_count = len(
         [cid for cid in st.session_state.get("random_queue", []) if cid in cards_by_id]
@@ -2088,6 +2342,7 @@ def main():
                             st.session_state["history_index"] = max(0, len(new_history) - 1)
 
                         reset_card_view_state()
+                        save_study_session_to_db(supabase)
                         st.session_state["card_crud_success"] = "🗑️ 문제를 삭제하고 다음 문제로 이동했습니다."
                     st.rerun()
             with col_dc_cancel:
@@ -2436,7 +2691,7 @@ def main():
                 st.session_state["correct_session"] += 1
                 update_card_result(supabase, card, True)
 
-                advance_to_next_card(filtered_cards, pick_mode, card["id"])
+                advance_to_next_card(filtered_cards, pick_mode, card["id"], supabase=supabase)
                 st.rerun()
 
         with col_no:
@@ -2446,7 +2701,7 @@ def main():
                 st.session_state["solved_count"] += 1
                 update_card_result(supabase, card, False)
 
-                advance_to_next_card(filtered_cards, pick_mode, card["id"])
+                advance_to_next_card(filtered_cards, pick_mode, card["id"], supabase=supabase)
                 st.rerun()
 
         # 이동 2열 가로 그룹: [⬅️ 이전 문제] [➡️ 다음 문제]
@@ -2456,10 +2711,11 @@ def main():
                 stop_deck_autoplay()
                 st.session_state["history_index"] = history_idx - 1
                 reset_card_view_state()
+                save_study_session_to_db(supabase)
                 st.rerun()
         with col_next:
             if st.button("➡️ 다음 문제", use_container_width=True):
-                advance_to_next_card(filtered_cards, pick_mode, card["id"])
+                advance_to_next_card(filtered_cards, pick_mode, card["id"], supabase=supabase)
                 st.rerun()
 
         # 현재 문제 관리 2열 가로 그룹: [✏️ 문제·정답 수정] [🗑️ 문제 삭제]
@@ -2486,8 +2742,22 @@ def main():
                 st.rerun()
 
     with st.expander("로그아웃 / 세션 초기화"):
-        if st.button("잠금 화면으로 나가기"):
-            st.session_state["authenticated"] = False
+        st.caption(
+            "기본적으로 로그아웃해도 DB(`public.study_sessions`)의 학습 진행 상태는 유지되어 재로그인 시 자동 복원됩니다."
+        )
+        reset_db_session = st.checkbox(
+            "DB에 저장된 학습 진행 상태도 함께 초기화",
+            value=False,
+            key="logout_reset_db_session",
+        )
+        if st.button("잠금 화면으로 나가기", use_container_width=True):
+            session_key = st.session_state.get("session_key") or get_study_session_key()
+            db_err = None
+            if reset_db_session:
+                db_err = delete_study_session_from_db(supabase, session_key)
+            clear_browser_study_session()
+            if db_err:
+                st.session_state["session_sync_warning"] = db_err
             st.rerun()
 
 
