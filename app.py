@@ -31,9 +31,74 @@ st.markdown(
     @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css');
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap');
 
+    :root {
+        color-scheme: light;
+        --bg-app: #F8FAFC;
+        --text-primary: #1E293B;
+        --text-muted: #64748B;
+        --btn-radius: 12px;
+        --btn-height: 46px;
+        --btn-transition: all 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+
+        /* Tier 1: Primary (Stripe / Linear) */
+        --btn-primary-blue-bg: linear-gradient(180deg, #3B82F6 0%, #2563EB 100%);
+        --btn-primary-blue-hover: linear-gradient(180deg, #2563EB 0%, #1D4ED8 100%);
+        --btn-primary-blue-border: #1D4ED8;
+        --btn-primary-blue-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 12px rgba(37, 99, 235, 0.24);
+        --btn-primary-blue-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 6px 16px rgba(37, 99, 235, 0.34);
+
+        --btn-primary-emerald-bg: linear-gradient(180deg, #10B981 0%, #059669 100%);
+        --btn-primary-emerald-hover: linear-gradient(180deg, #059669 0%, #047857 100%);
+        --btn-primary-emerald-border: #047857;
+        --btn-primary-emerald-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 12px rgba(5, 150, 105, 0.24);
+        --btn-primary-emerald-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 6px 16px rgba(5, 150, 105, 0.34);
+
+        /* Tier 2: Secondary Audio (Raycast / Vercel) */
+        --btn-audio-violet-bg: linear-gradient(180deg, #F5F3FF 0%, #EDE9FE 100%);
+        --btn-audio-violet-hover: linear-gradient(180deg, #EDE9FE 0%, #DDD6FE 100%);
+        --btn-audio-violet-border: #A78BFA;
+        --btn-audio-violet-text: #5B21B6;
+
+        --btn-audio-teal-bg: linear-gradient(180deg, #F0FDFA 0%, #CCFBF1 100%);
+        --btn-audio-teal-hover: linear-gradient(180deg, #CCFBF1 0%, #99F6E4 100%);
+        --btn-audio-teal-border: #2DD4BF;
+        --btn-audio-teal-text: #0F766E;
+
+        --btn-audio-indigo-bg: linear-gradient(180deg, #EEF2FF 0%, #E0E7FF 100%);
+        --btn-audio-indigo-hover: linear-gradient(180deg, #E0E7FF 0%, #C7D2FE 100%);
+        --btn-audio-indigo-border: #818CF8;
+        --btn-audio-indigo-text: #3730A3;
+
+        /* Tier 3: Stop / Danger (Linear Destructive) */
+        --btn-stop-idle-bg: linear-gradient(180deg, #FFFBEB 0%, #FEF3C7 100%);
+        --btn-stop-idle-hover: linear-gradient(180deg, #FEF3C7 0%, #FDE68A 100%);
+        --btn-stop-idle-border: #F59E0B;
+        --btn-stop-idle-text: #B45309;
+
+        --btn-stop-active-bg: linear-gradient(180deg, #F97316 0%, #EA580C 100%);
+        --btn-stop-active-hover: linear-gradient(180deg, #EA580C 0%, #C2410C 100%);
+        --btn-stop-active-border: #C2410C;
+        --btn-stop-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 12px rgba(234, 88, 12, 0.28);
+
+        --btn-danger-bg: #FFF1F2;
+        --btn-danger-hover: #FFE4E6;
+        --btn-danger-border: #FDA4AF;
+        --btn-danger-border-hover: #FB7185;
+        --btn-danger-text: #BE123C;
+
+        /* Tier 4: Ghost / Nav / Edit Surface */
+        --btn-ghost-bg: #F8FAFC;
+        --btn-ghost-hover: #EEF2FF;
+        --btn-ghost-border: #CBD5E1;
+        --btn-ghost-border-hover: #94A3B8;
+        --btn-ghost-text: #1E293B;
+        --btn-ghost-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 3px rgba(15, 23, 42, 0.06);
+        --btn-ghost-shadow-hover: 0 4px 10px rgba(15, 23, 42, 0.08);
+    }
+
     html, body, .stApp, [data-testid="stAppViewContainer"] {
-        background-color: #F8FAFC !important;
-        color: #1E293B !important;
+        background-color: var(--bg-app) !important;
+        color: var(--text-primary) !important;
         font-family: 'Pretendard', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
     }
     [data-testid="stHeader"] {
@@ -218,12 +283,12 @@ st.markdown(
         height: 1px;
         background: #E2E8F0;
     }
-    /* 모바일에서도 2열 버튼 그룹이 세로로 무너지지 않고 균일하게 유지 */
+    /* 모바일에서도 2열 버튼 그룹이 세로로 무너지지 않고 넉넉한 10px 간격으로 균일 유지 */
     div[data-testid="stHorizontalBlock"] {
         display: flex !important;
         flex-direction: row !important;
         flex-wrap: nowrap !important;
-        gap: 0.5rem !important;
+        gap: 10px !important;
         align-items: stretch !important;
         width: 100% !important;
         box-sizing: border-box !important;
@@ -236,49 +301,100 @@ st.markdown(
         display: flex !important;
         flex-direction: column !important;
     }
-    /* 기본(듣기·탐색·보조 액션) 중립 카드형 버튼 스타일 — 크기 완전 통일 */
+    /* Streamlit 기본 버튼 래퍼 전면 오버라이드 (Tier 4 Ghost / Nav / Edit 기본 서페이스) */
+    div[data-testid="stButton"] > button,
+    div[data-testid="stFormSubmitButton"] > button,
+    div[data-testid="stDownloadButton"] > button,
+    .stDownloadButton > button,
     div.stButton > button,
     div.stFormSubmitButton > button {
         width: 100% !important;
         min-width: 0 !important;
         max-width: 100% !important;
-        min-height: 44px !important;
-        height: 44px !important;
-        padding: 0 0.55rem !important;
-        font-size: 0.88rem !important;
+        min-height: var(--btn-height) !important;
+        height: var(--btn-height) !important;
+        padding: 0 12px !important;
+        font-family: inherit !important;
+        font-size: 0.9rem !important;
         font-weight: 600 !important;
         letter-spacing: -0.01em !important;
         line-height: 1.2 !important;
-        border-radius: 12px !important;
-        background-color: #FFFFFF !important;
-        color: #1E293B !important;
-        border: 1px solid #CBD5E1 !important;
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+        border-radius: var(--btn-radius) !important;
+        background: var(--btn-ghost-bg) !important;
+        background-color: var(--btn-ghost-bg) !important;
+        color: var(--btn-ghost-text) !important;
+        border: 1px solid var(--btn-ghost-border) !important;
+        box-shadow: var(--btn-ghost-shadow) !important;
         white-space: nowrap !important;
         overflow: hidden !important;
         text-overflow: ellipsis !important;
         display: inline-flex !important;
         align-items: center !important;
         justify-content: center !important;
+        gap: 8px !important;
         box-sizing: border-box !important;
-        transition: transform 0.08s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+        cursor: pointer !important;
+        -webkit-tap-highlight-color: transparent !important;
+        transition: var(--btn-transition) !important;
     }
-    div.stButton > button:hover:not(:disabled),
-    div.stFormSubmitButton > button:hover:not(:disabled) {
+    /* Streamlit 내부 <div/p/span> 컬러 상속 강제 및 아이콘·라벨 여백 균일화 */
+    div[data-testid="stButton"] > button > div,
+    div[data-testid="stFormSubmitButton"] > button > div,
+    div[data-testid="stDownloadButton"] > button > div,
+    .stDownloadButton > button > div,
+    div[data-testid="stButton"] > button p,
+    div[data-testid="stFormSubmitButton"] > button p,
+    div[data-testid="stDownloadButton"] > button p,
+    .stDownloadButton > button p {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 8px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        color: inherit !important;
+        font-size: inherit !important;
+        font-weight: inherit !important;
+        letter-spacing: inherit !important;
+        line-height: 1.2 !important;
+        white-space: nowrap !important;
+    }
+    div[data-testid="stButton"] > button:hover:not(:disabled),
+    div[data-testid="stFormSubmitButton"] > button:hover:not(:disabled),
+    div[data-testid="stDownloadButton"] > button:hover:not(:disabled),
+    .stDownloadButton > button:hover:not(:disabled) {
+        background: var(--btn-ghost-hover) !important;
+        background-color: var(--btn-ghost-hover) !important;
+        border-color: var(--btn-ghost-border-hover) !important;
+        color: #0F172A !important;
+        transform: translateY(-1px) !important;
+        box-shadow: var(--btn-ghost-shadow-hover) !important;
+    }
+    div[data-testid="stButton"] > button:active:not(:disabled),
+    div[data-testid="stFormSubmitButton"] > button:active:not(:disabled),
+    div[data-testid="stDownloadButton"] > button:active:not(:disabled),
+    .stDownloadButton > button:active:not(:disabled) {
+        transform: translateY(0) !important;
+        box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.14) !important;
+    }
+    div[data-testid="stButton"] > button:focus-visible,
+    div[data-testid="stFormSubmitButton"] > button:focus-visible,
+    div[data-testid="stDownloadButton"] > button:focus-visible {
+        outline: 2px solid rgba(59, 130, 246, 0.45) !important;
+        outline-offset: 2px !important;
+    }
+    div[data-testid="stButton"] > button:disabled,
+    div[data-testid="stFormSubmitButton"] > button:disabled,
+    div[data-testid="stDownloadButton"] > button:disabled,
+    .stDownloadButton > button:disabled {
+        opacity: 0.48 !important;
+        background: #F1F5F9 !important;
         background-color: #F1F5F9 !important;
-        border-color: #94A3B8 !important;
-    }
-    div.stButton > button:active:not(:disabled),
-    div.stFormSubmitButton > button:active:not(:disabled) {
-        transform: scale(0.985);
-    }
-    div.stButton > button:disabled,
-    div.stFormSubmitButton > button:disabled {
-        opacity: 0.45 !important;
-        background-color: #F8FAFC !important;
         color: #94A3B8 !important;
         border-color: #E2E8F0 !important;
         box-shadow: none !important;
+        transform: none !important;
+        cursor: not-allowed !important;
     }
     /* 덱 전체 듣기 실시간 상태 배너 (모바일 2줄 이내 간결 구성) */
     @keyframes plPulse {
@@ -447,111 +563,206 @@ st.markdown(
     .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="column"]:nth-child(2) div.stButton {
         justify-content: flex-end !important;
     }
-    /* 버튼 시각적 계층 구분: 핵심 학습 / 듣기·탐색 / 편집 / 삭제 */
-    /* 1) 핵심 학습 액션: 정답 보기·숨기기 & 덱 적용 (슬레이트 블루 채움) */
-    .st-key-btn_toggle_answer button,
-    .st-key-apply_deck_filter button {
-        background-color: #2563EB !important;
+    /* ==============================================================
+       모던 4단계 버튼 위계 (Linear · Stripe · Vercel · Raycast)
+       ============================================================== */
+    @keyframes btnAudioGlow {
+        0%, 100% {
+            box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+            border-color: #3B82F6;
+        }
+        50% {
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+            border-color: #6366F1;
+        }
+    }
+
+    /* Tier 1 — Primary (Stripe / Linear 그라데이션 + 상단 인셋 하이라이트) */
+    .st-key-btn_toggle_answer div[data-testid="stButton"] > button,
+    .st-key-apply_deck_filter div[data-testid="stButton"] > button,
+    div[data-testid="stFormSubmitButton"] > button {
+        background: var(--btn-primary-blue-bg) !important;
         color: #FFFFFF !important;
-        border: 1px solid #2563EB !important;
-        box-shadow: 0 2px 6px rgba(37, 99, 235, 0.22) !important;
+        border: 1px solid var(--btn-primary-blue-border) !important;
+        box-shadow: var(--btn-primary-blue-shadow) !important;
     }
-    .st-key-btn_toggle_answer button:hover:not(:disabled),
-    .st-key-apply_deck_filter button:hover:not(:disabled) {
-        background-color: #1D4ED8 !important;
-        border-color: #1D4ED8 !important;
+    .st-key-btn_toggle_answer div[data-testid="stButton"] > button:hover:not(:disabled),
+    .st-key-apply_deck_filter div[data-testid="stButton"] > button:hover:not(:disabled),
+    div[data-testid="stFormSubmitButton"] > button:hover:not(:disabled) {
+        background: var(--btn-primary-blue-hover) !important;
+        color: #FFFFFF !important;
+        border-color: #1E40AF !important;
+        box-shadow: var(--btn-primary-blue-shadow-hover) !important;
     }
-    /* 2) 핵심 판정 액션: ✓ 정답 (선명한 에메랄드) / ✕ 오답 (선명한 로즈) */
-    .st-key-btn_mark_correct button {
-        background-color: #ECFDF5 !important;
-        color: #15803D !important;
-        border: 1.5px solid #22C55E !important;
+    .st-key-btn_toggle_answer div[data-testid="stButton"] > button:active:not(:disabled),
+    .st-key-apply_deck_filter div[data-testid="stButton"] > button:active:not(:disabled),
+    div[data-testid="stFormSubmitButton"] > button:active:not(:disabled) {
+        transform: translateY(0) !important;
+        box-shadow: inset 0 2px 5px rgba(15, 23, 42, 0.28) !important;
     }
-    .st-key-btn_mark_correct button:hover:not(:disabled) {
-        background-color: #DCFCE7 !important;
-        border-color: #16A34A !important;
+
+    /* Primary Emerald: ✓ 정답 */
+    .st-key-btn_mark_correct div[data-testid="stButton"] > button {
+        background: var(--btn-primary-emerald-bg) !important;
+        color: #FFFFFF !important;
+        border: 1px solid var(--btn-primary-emerald-border) !important;
+        box-shadow: var(--btn-primary-emerald-shadow) !important;
     }
-    .st-key-btn_mark_wrong button {
-        background-color: #FFF1F2 !important;
-        color: #BE123C !important;
-        border: 1.5px solid #F43F5E !important;
+    .st-key-btn_mark_correct div[data-testid="stButton"] > button:hover:not(:disabled) {
+        background: var(--btn-primary-emerald-hover) !important;
+        color: #FFFFFF !important;
+        border-color: #065F46 !important;
+        box-shadow: var(--btn-primary-emerald-shadow-hover) !important;
     }
-    .st-key-btn_mark_wrong button:hover:not(:disabled) {
-        background-color: #FFE4E6 !important;
-        border-color: #E11D48 !important;
+    .st-key-btn_mark_correct div[data-testid="stButton"] > button:active:not(:disabled) {
+        transform: translateY(0) !important;
+        box-shadow: inset 0 2px 5px rgba(6, 78, 59, 0.3) !important;
     }
-    /* 3) 듣기·재생 및 탐색 액션: 은은한 뉴트럴 카드형 버튼 + 재생 중 활성/정지 강조 */
-    [class*="st-key-btn_qa_tts_"] button,
-    [class*="st-key-btn_qm_tts_"] button,
-    .st-key-btn_deck_play_start button,
-    .st-key-btn_playlist_next button {
-        background-color: #FFFFFF !important;
-        color: #0F172A !important;
-        border: 1px solid #CBD5E1 !important;
+
+    /* Tier 2 — Secondary Audio (Raycast / Vercel 틴트 + 선명한 보더) */
+    [class*="st-key-btn_qm_tts_"] div[data-testid="stButton"] > button {
+        background: var(--btn-audio-violet-bg) !important;
+        color: var(--btn-audio-violet-text) !important;
+        border: 1.5px solid var(--btn-audio-violet-border) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 2px 8px rgba(124, 58, 237, 0.12) !important;
     }
-    .st-key-btn_deck_play_start_active button,
-    .st-key-btn_deck_play_start_active button:disabled {
+    [class*="st-key-btn_qm_tts_"] div[data-testid="stButton"] > button:hover:not(:disabled) {
+        background: var(--btn-audio-violet-hover) !important;
+        color: #4C1D95 !important;
+        border-color: #7C3AED !important;
+        box-shadow: 0 5px 14px rgba(124, 58, 237, 0.2) !important;
+    }
+
+    [class*="st-key-btn_qa_tts_"] div[data-testid="stButton"] > button {
+        background: var(--btn-audio-teal-bg) !important;
+        color: var(--btn-audio-teal-text) !important;
+        border: 1.5px solid var(--btn-audio-teal-border) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 2px 8px rgba(13, 148, 136, 0.12) !important;
+    }
+    [class*="st-key-btn_qa_tts_"] div[data-testid="stButton"] > button:hover:not(:disabled) {
+        background: var(--btn-audio-teal-hover) !important;
+        color: #115E59 !important;
+        border-color: #0D9488 !important;
+        box-shadow: 0 5px 14px rgba(13, 148, 136, 0.2) !important;
+    }
+
+    .st-key-btn_deck_play_start div[data-testid="stButton"] > button,
+    .st-key-btn_playlist_next div[data-testid="stButton"] > button {
+        background: var(--btn-audio-indigo-bg) !important;
+        color: var(--btn-audio-indigo-text) !important;
+        border: 1.5px solid var(--btn-audio-indigo-border) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 2px 8px rgba(79, 70, 229, 0.12) !important;
+    }
+    .st-key-btn_deck_play_start div[data-testid="stButton"] > button:hover:not(:disabled),
+    .st-key-btn_playlist_next div[data-testid="stButton"] > button:hover:not(:disabled) {
+        background: var(--btn-audio-indigo-hover) !important;
+        color: #312E81 !important;
+        border-color: #4F46E5 !important;
+        box-shadow: 0 5px 14px rgba(79, 70, 229, 0.2) !important;
+    }
+
+    /* 재생 중(playlist_active) 활성 글로우 뱃지 스타일 */
+    .st-key-btn_deck_play_start_active div[data-testid="stButton"] > button,
+    .st-key-btn_deck_play_start_active div[data-testid="stButton"] > button:disabled {
         opacity: 1 !important;
-        background-color: #DBEAFE !important;
+        background: linear-gradient(180deg, #DBEAFE 0%, #E0E7FF 100%) !important;
         color: #1D4ED8 !important;
         border: 1.5px solid #3B82F6 !important;
-        box-shadow: 0 1px 4px rgba(37, 99, 235, 0.16) !important;
+        animation: btnAudioGlow 1.8s ease-in-out infinite !important;
         cursor: default !important;
     }
-    .st-key-btn_deck_play_stop button {
-        background-color: #F8FAFC !important;
-        color: #475569 !important;
-        border: 1px solid #CBD5E1 !important;
+
+    /* Tier 3 — Stop (앰버/코랄 강조) & Danger (Linear Destructive 로즈/레드) */
+    .st-key-btn_deck_play_stop div[data-testid="stButton"] > button {
+        background: var(--btn-stop-idle-bg) !important;
+        color: var(--btn-stop-idle-text) !important;
+        border: 1.5px solid var(--btn-stop-idle-border) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 2px 6px rgba(245, 158, 11, 0.14) !important;
     }
-    .st-key-btn_deck_play_stop button:hover:not(:disabled) {
-        background-color: #FEF2F2 !important;
-        color: #DC2626 !important;
-        border-color: #FCA5A5 !important;
+    .st-key-btn_deck_play_stop div[data-testid="stButton"] > button:hover:not(:disabled) {
+        background: var(--btn-stop-idle-hover) !important;
+        color: #92400E !important;
+        border-color: #D97706 !important;
+        box-shadow: 0 4px 12px rgba(217, 119, 6, 0.22) !important;
     }
-    .st-key-btn_deck_play_stop_active button,
-    .st-key-btn_playlist_stop button {
-        background-color: #DC2626 !important;
+
+    .st-key-btn_deck_play_stop_active div[data-testid="stButton"] > button,
+    .st-key-btn_playlist_stop div[data-testid="stButton"] > button {
+        background: var(--btn-stop-active-bg) !important;
         color: #FFFFFF !important;
-        border: 1px solid #DC2626 !important;
-        box-shadow: 0 2px 6px rgba(220, 38, 38, 0.24) !important;
+        border: 1px solid var(--btn-stop-active-border) !important;
+        box-shadow: var(--btn-stop-active-shadow) !important;
     }
-    .st-key-btn_deck_play_stop_active button:hover:not(:disabled),
-    .st-key-btn_playlist_stop button:hover:not(:disabled) {
-        background-color: #B91C1C !important;
-        border-color: #B91C1C !important;
+    .st-key-btn_deck_play_stop_active div[data-testid="stButton"] > button:hover:not(:disabled),
+    .st-key-btn_playlist_stop div[data-testid="stButton"] > button:hover:not(:disabled) {
+        background: var(--btn-stop-active-hover) !important;
+        color: #FFFFFF !important;
+        border-color: #9A3412 !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 16px rgba(234, 88, 12, 0.35) !important;
     }
-    /* 4) 관리·편집 액션 (차분한 뉴트럴 그레이) */
-    [class*="st-key-toggle_edit_"] button {
-        background-color: #F8FAFC !important;
-        color: #475569 !important;
-        border: 1px solid #CBD5E1 !important;
-        box-shadow: none !important;
+    .st-key-btn_deck_play_stop_active div[data-testid="stButton"] > button:active:not(:disabled),
+    .st-key-btn_playlist_stop div[data-testid="stButton"] > button:active:not(:disabled) {
+        transform: translateY(0) !important;
+        box-shadow: inset 0 2px 5px rgba(124, 45, 18, 0.34) !important;
     }
-    [class*="st-key-toggle_edit_"] button:hover:not(:disabled) {
-        background-color: #F1F5F9 !important;
-        color: #1E293B !important;
+
+    [class*="st-key-del_"] div[data-testid="stButton"] > button,
+    [class*="st-key-toggle_del_card_"] div[data-testid="stButton"] > button,
+    [class*="st-key-exec_del_card_"] div[data-testid="stButton"] > button {
+        background: var(--btn-danger-bg) !important;
+        background-color: var(--btn-danger-bg) !important;
+        color: var(--btn-danger-text) !important;
+        border: 1px solid var(--btn-danger-border) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 1px 3px rgba(190, 18, 60, 0.08) !important;
     }
-    /* 5) 삭제 액션 (은은한 레드 톤 텍스트/테두리 #DC2626로 실수 클릭 방지) */
-    [class*="st-key-del_"] button,
-    [class*="st-key-toggle_del_card_"] button,
-    [class*="st-key-exec_del_card_"] button {
-        background-color: #FEF2F2 !important;
-        color: #DC2626 !important;
-        border: 1px solid rgba(220, 38, 38, 0.45) !important;
-        box-shadow: none !important;
+    [class*="st-key-del_"] div[data-testid="stButton"] > button:hover:not(:disabled),
+    [class*="st-key-toggle_del_card_"] div[data-testid="stButton"] > button:hover:not(:disabled),
+    [class*="st-key-exec_del_card_"] div[data-testid="stButton"] > button:hover:not(:disabled) {
+        background: var(--btn-danger-hover) !important;
+        background-color: var(--btn-danger-hover) !important;
+        color: #9F1239 !important;
+        border-color: var(--btn-danger-border-hover) !important;
+        box-shadow: 0 4px 12px rgba(225, 29, 72, 0.16) !important;
     }
-    [class*="st-key-del_"] button:hover:not(:disabled),
-    [class*="st-key-toggle_del_card_"] button:hover:not(:disabled),
-    [class*="st-key-exec_del_card_"] button:hover:not(:disabled) {
-        background-color: #FEE2E2 !important;
-        border-color: #DC2626 !important;
-    }
-    [class*="st-key-del_"] button:disabled {
-        background-color: #F8FAFC !important;
+    [class*="st-key-del_"] div[data-testid="stButton"] > button:disabled {
+        opacity: 0.45 !important;
+        background: #F8FAFC !important;
         color: #94A3B8 !important;
         border-color: #E2E8F0 !important;
+        box-shadow: none !important;
     }
-    /* 모바일(갤럭시 S25+ 등 좁은 화면) 여백·폰트·터치 간격 미세 조정 */
+
+    /* Tier 4 — Ghost / Nav / Edit (쿨그레이 서페이스 #F8FAFC -> hover #EEF2FF, ✕ 오답 포함) */
+    .st-key-btn_mark_wrong div[data-testid="stButton"] > button {
+        background: var(--btn-ghost-bg) !important;
+        color: #334155 !important;
+        border: 1px solid var(--btn-ghost-border) !important;
+        box-shadow: var(--btn-ghost-shadow) !important;
+    }
+    .st-key-btn_mark_wrong div[data-testid="stButton"] > button:hover:not(:disabled) {
+        background: #FFF1F2 !important;
+        color: #BE123C !important;
+        border-color: #FDA4AF !important;
+        box-shadow: 0 4px 10px rgba(190, 18, 60, 0.12) !important;
+    }
+    [class*="st-key-toggle_edit_"] div[data-testid="stButton"] > button,
+    .st-key-btn_prev_card div[data-testid="stButton"] > button,
+    .st-key-btn_next_card div[data-testid="stButton"] > button {
+        background: var(--btn-ghost-bg) !important;
+        color: #334155 !important;
+        border: 1px solid var(--btn-ghost-border) !important;
+        box-shadow: var(--btn-ghost-shadow) !important;
+    }
+    [class*="st-key-toggle_edit_"] div[data-testid="stButton"] > button:hover:not(:disabled),
+    .st-key-btn_prev_card div[data-testid="stButton"] > button:hover:not(:disabled),
+    .st-key-btn_next_card div[data-testid="stButton"] > button:hover:not(:disabled) {
+        background: var(--btn-ghost-hover) !important;
+        color: #1E293B !important;
+        border-color: var(--btn-ghost-border-hover) !important;
+        box-shadow: var(--btn-ghost-shadow-hover) !important;
+    }
+
+    /* 모바일(갤럭시 S25+ 등 좁은 화면) 터치 영역(46px)·여백·2열 간격(10px) 마감 */
     @media (max-width: 440px) {
         .block-container {
             padding-left: 0.78rem;
@@ -564,14 +775,16 @@ st.markdown(
             font-size: 1.1rem;
         }
         div[data-testid="stHorizontalBlock"] {
-            gap: 0.4rem !important;
+            gap: 10px !important;
         }
-        div.stButton > button,
-        div.stFormSubmitButton > button {
-            min-height: 44px !important;
-            height: 44px !important;
-            padding: 0 0.38rem !important;
-            font-size: 0.83rem !important;
+        div[data-testid="stButton"] > button,
+        div[data-testid="stFormSubmitButton"] > button,
+        div[data-testid="stDownloadButton"] > button,
+        .stDownloadButton > button {
+            min-height: 46px !important;
+            height: 46px !important;
+            padding: 0 8px !important;
+            font-size: 0.84rem !important;
         }
     }
     </style>
@@ -1965,7 +2178,7 @@ def render_tts_bar(
     else:
         grid_cols = "minmax(0, 1fr) 90px"
 
-    height = 78 if has_status else 54
+    height = 80 if has_status else 58
     status_html = f'<div class="tts-status" id="tts-status-{safe_id}">{status_idle_safe}</div>' if has_status else ""
 
     component_html = f"""
@@ -1989,86 +2202,75 @@ def render_tts_bar(
         .tts-grid {{
           display: grid;
           grid-template-columns: {grid_cols};
-          gap: 8px;
+          gap: 10px;
           width: 100%;
           box-sizing: border-box;
         }}
         .tts-btn {{
           width: 100%;
-          height: 44px;
-          min-height: 44px;
-          padding: 0 10px;
+          height: 46px;
+          min-height: 46px;
+          padding: 0 12px;
           font-size: 14px;
           font-weight: 600;
+          letter-spacing: -0.01em;
           line-height: 1.2;
           border-radius: 12px;
-          border: 1px solid #cbd5e1;
-          background-color: #ffffff;
+          border: 1.5px solid #cbd5e1;
+          background: #f8fafc;
           color: #1e293b;
           cursor: pointer;
           box-sizing: border-box;
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          gap: 5px;
+          gap: 8px;
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
           -webkit-tap-highlight-color: transparent;
           touch-action: manipulation;
-          transition: transform 0.08s ease, background-color 0.12s ease;
+          transition: all 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }}
+        .tts-btn:hover:not(:disabled) {{
+          transform: translateY(-1px);
+          box-shadow: 0 4px 10px rgba(15, 23, 42, 0.1);
         }}
         .tts-btn:active:not(:disabled) {{
-          transform: scale(0.985);
+          transform: translateY(0);
+          box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.14);
         }}
         .tts-btn:disabled {{
           opacity: 0.48;
           cursor: not-allowed;
         }}
         .tts-btn-play {{
-          background-color: #ffffff;
-          border-color: #cbd5e1;
-          color: #0f172a;
+          background: linear-gradient(180deg, #eef2ff 0%, #e0e7ff 100%);
+          border-color: #818cf8;
+          color: #3730a3;
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 2px 8px rgba(79, 70, 229, 0.12);
         }}
         .tts-btn-accent {{
-          background-color: #ecfdf5;
-          border-color: rgba(22, 163, 74, 0.45);
-          color: #15803d;
+          background: linear-gradient(180deg, #f0fdfa 0%, #ccfbf1 100%);
+          border-color: #2dd4bf;
+          color: #0f766e;
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 2px 8px rgba(13, 148, 136, 0.12);
         }}
         .tts-btn-stop {{
-          background-color: #f8fafc;
-          border-color: #cbd5e1;
-          color: #475569;
+          background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+          border-color: #f59e0b;
+          color: #b45309;
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 2px 6px rgba(245, 158, 11, 0.14);
         }}
         .tts-status {{
           margin-top: 5px;
           font-size: 12.5px;
           font-weight: 500;
-          color: #4b5563;
+          color: #475569;
           text-align: center;
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
-        }}
-        @media (prefers-color-scheme: dark) {{
-          .tts-btn-play {{
-            background-color: rgba(37, 99, 235, 0.22);
-            border-color: rgba(96, 165, 250, 0.55);
-            color: #bfdbfe;
-          }}
-          .tts-btn-accent {{
-            background-color: rgba(16, 185, 129, 0.22);
-            border-color: rgba(52, 211, 153, 0.52);
-            color: #a7f3d0;
-          }}
-          .tts-btn-stop {{
-            background-color: rgba(220, 38, 38, 0.22);
-            border-color: rgba(248, 113, 113, 0.5);
-            color: #fecaca;
-          }}
-          .tts-status {{
-            color: #d1d5db;
-          }}
         }}
       </style>
     </head>
