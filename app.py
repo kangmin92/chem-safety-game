@@ -1956,7 +1956,7 @@ def render_playlist_status_banner(
     if status_kind == "playing":
         state_label = f"재생 중 · {compact_mode}"
     elif status_kind == "waiting":
-        state_label = f"이동 대기 · {compact_mode}"
+        state_label = f"준비·대기 · {compact_mode}"
     elif status_kind == "done":
         state_label = f"재생 완료 · {compact_mode}"
     elif status_kind == "stopped":
@@ -2011,8 +2011,8 @@ def sync_card_for_playlist(
             st.session_state["history_index"] = len(history) - 1
 
     st.session_state["current_card_id"] = card["id"]
-    st.session_state["playlist_status"] = "playing"
-    st.session_state["playlist_segment"] = "문제 읽는 중"
+    st.session_state["playlist_status"] = "waiting"
+    st.session_state["playlist_segment"] = "음성 준비 중"
     reset_card_view_state()
     st.session_state["show_answer"] = True
 
@@ -2320,16 +2320,21 @@ def render_tts_bar(
             const host = getHost();
             if (!host.__chemTtsState) {{
               host.__chemTtsState = {{
+                generation: 0,
                 token: 0,
-                timerId: null,
-                startTimerId: null,
+                timers: new (host.Set || Set)(),
                 utterances: [],
                 statusListeners: [],
                 lastPayloadId: 0,
                 lastStopSeq: 0,
                 isPlaying: false,
                 lastStatus: "",
+                currentBannerKind: "idle",
+                currentSegment: "대기 중",
               }};
+            }}
+            if (!host.__chemTtsState.timers || typeof host.__chemTtsState.timers.add !== "function") {{
+              host.__chemTtsState.timers = new (host.Set || Set)();
             }}
             if (!Array.isArray(host.__chemTtsState.statusListeners)) {{
               host.__chemTtsState.statusListeners = [];
@@ -2337,18 +2342,23 @@ def render_tts_bar(
             return host.__chemTtsState;
           }}
 
+          function clearAllTimers(state) {{
+            const host = getHost();
+            if (state && state.timers && typeof state.timers.forEach === "function") {{
+              state.timers.forEach((tid) => {{
+                try {{ (host.clearTimeout || clearTimeout)(tid); }} catch (e) {{}}
+                try {{ clearTimeout(tid); }} catch (e) {{}}
+              }});
+              state.timers.clear();
+            }}
+          }}
+
           function stopSpeech(showStoppedLabel) {{
             const state = getState();
-            state.token += 1;
+            state.generation = (state.generation || 0) + 1;
+            state.token = state.generation;
             state.isPlaying = false;
-            if (state.startTimerId !== null && state.startTimerId !== undefined) {{
-              clearTimeout(state.startTimerId);
-              state.startTimerId = null;
-            }}
-            if (state.timerId !== null && state.timerId !== undefined) {{
-              clearTimeout(state.timerId);
-              state.timerId = null;
-            }}
+            clearAllTimers(state);
             state.utterances = [];
             try {{
               const host = getHost();
@@ -2359,13 +2369,15 @@ def render_tts_bar(
             }} catch (e) {{}}
             if (showStoppedLabel) {{
               state.lastStatus = "■ 정지됨";
+              state.currentBannerKind = "stopped";
+              state.currentSegment = "정지됨";
               const alive = [];
               for (const fn of state.statusListeners) {{
                 try {{ fn("■ 정지됨"); alive.push(fn); }} catch (e) {{}}
               }}
               state.statusListeners = alive;
             }}
-            return state.token;
+            return state.generation;
           }}
 
           function splitIntoChunks(text, maxLen) {{
@@ -2417,6 +2429,7 @@ def render_tts_bar(
 
             const myToken = stopSpeech(false);
             const state = getState();
+            const host = getHost();
             const queue = [];
 
             for (const seg of (segments || [])) {{
@@ -2433,12 +2446,13 @@ def render_tts_bar(
 
             if (queue.length === 0) return;
 
+            try {{ synth.cancel(); synth.resume(); }} catch (e) {{}}
             let voice = pickKoreanVoice(synth);
 
             function playIndex(idx) {{
-              if (state.token !== myToken) return;
+              if (state.generation !== myToken) return;
               if (idx >= queue.length) {{
-                setStatus("✅ 전체 재생 완료");
+                setStatus("✓ 재생 완료");
                 return;
               }}
               const item = queue[idx];
@@ -2454,16 +2468,18 @@ def render_tts_bar(
               state.utterances.push(utter);
 
               const nextStep = () => {{
-                if (state.token !== myToken) return;
+                if (state.generation !== myToken) return;
                 if (idx + 1 >= queue.length) {{
-                  setStatus("✅ 전체 재생 완료");
+                  setStatus("✓ 재생 완료");
                   return;
                 }}
                 if (item.pauseAfter > 0) {{
-                  state.timerId = setTimeout(() => {{
-                    state.timerId = null;
+                  const tid = (host.setTimeout || setTimeout)(() => {{
+                    state.timers.delete(tid);
+                    if (state.generation !== myToken) return;
                     playIndex(idx + 1);
                   }}, item.pauseAfter);
+                  state.timers.add(tid);
                 }} else {{
                   playIndex(idx + 1);
                 }}
@@ -2475,10 +2491,18 @@ def render_tts_bar(
                 nextStep();
               }};
 
-              synth.speak(utter);
+              try {{
+                if (synth.paused) synth.resume();
+                synth.speak(utter);
+              }} catch (e) {{}}
             }}
 
-            playIndex(0);
+            const bootTid = (host.setTimeout || setTimeout)(() => {{
+              state.timers.delete(bootTid);
+              if (state.generation !== myToken) return;
+              playIndex(0);
+            }}, 60);
+            state.timers.add(bootTid);
           }}
 
           if (STATUS_EL) {{
@@ -2558,10 +2582,7 @@ def render_tts_button(
 
 
 def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = None) -> None:
-    """화면 상태와 동기화된 TTS 자동 재생 및 정지 실행기."""
-    if payload is None and stop_seq <= 0:
-        return
-
+    """화면 상태와 동기화된 TTS 상태 머신 실행기(무음 워치독·재시도·이중 자동 전환 가드·클릭 wake-up)."""
     tts_rate = get_tts_rate() if rate is None else max(0.85, min(1.35, float(rate)))
     payload_json = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
     has_payload = payload is not None
@@ -2636,18 +2657,18 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
         }}
         .runner-retry {{
           border: 1px solid #2563EB;
-          background: #2563EB;
+          background: linear-gradient(180deg, #3B82F6 0%, #2563EB 100%);
           color: #FFFFFF;
         }}
         .runner-stop {{
-          border: 1px solid #CBD5E1;
-          background: #FFFFFF;
-          color: #475569;
+          border: 1px solid #F59E0B;
+          background: #FFFBEB;
+          color: #B45309;
         }}
         .runner-stop:hover {{
-          border-color: #FCA5A5;
-          background: #FEF2F2;
-          color: #DC2626;
+          border-color: #EA580C;
+          background: #EA580C;
+          color: #FFFFFF;
         }}
       </style>
     </head>
@@ -2657,15 +2678,10 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
         (function() {{
           const PAYLOAD = {payload_json};
           const STOP_SEQ = {int(stop_seq)};
+          const TTS_RATE = {tts_rate:.2f};
           const STATUS_EL = document.getElementById("runner-status");
           const RETRY_EL = document.getElementById("runner-retry");
           const STOP_EL = document.getElementById("runner-stop");
-
-          function setStatus(msg) {{
-            const st = getState();
-            st.lastStatus = msg;
-            if (STATUS_EL) STATUS_EL.textContent = msg;
-          }}
 
           function getHost() {{
             try {{
@@ -2689,28 +2705,74 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
             try {{
               if (host && host.SpeechSynthesisUtterance) return host.SpeechSynthesisUtterance;
             }} catch (e) {{}}
-            return window.SpeechSynthesisUtterance;
+            return window.SpeechSynthesisUtterance || null;
           }}
 
           function getState() {{
             const host = getHost();
             if (!host.__chemTtsState) {{
               host.__chemTtsState = {{
+                generation: 0,
                 token: 0,
-                timerId: null,
-                startTimerId: null,
+                timers: new (host.Set || Set)(),
                 utterances: [],
                 statusListeners: [],
                 lastPayloadId: 0,
                 lastStopSeq: 0,
                 isPlaying: false,
                 lastStatus: "",
+                currentBannerKind: "idle",
+                currentSegment: "대기 중",
+                activePlaylistMeta: null,
               }};
+            }}
+            if (!host.__chemTtsState.timers || typeof host.__chemTtsState.timers.add !== "function") {{
+              host.__chemTtsState.timers = new (host.Set || Set)();
             }}
             if (!Array.isArray(host.__chemTtsState.statusListeners)) {{
               host.__chemTtsState.statusListeners = [];
             }}
             return host.__chemTtsState;
+          }}
+
+          function clearAllTimers(state) {{
+            const host = getHost();
+            if (state && state.timers && typeof state.timers.forEach === "function") {{
+              state.timers.forEach((tid) => {{
+                try {{ (host.clearTimeout || clearTimeout)(tid); }} catch (e) {{}}
+                try {{ clearTimeout(tid); }} catch (e) {{}}
+              }});
+              state.timers.clear();
+            }}
+          }}
+
+          function scheduleTimer(fn, ms, expectedGen) {{
+            const state = getState();
+            const host = getHost();
+            const tid = (host.setTimeout || setTimeout)(() => {{
+              state.timers.delete(tid);
+              if (expectedGen !== null && expectedGen !== undefined && state.generation !== expectedGen) {{
+                return;
+              }}
+              fn();
+            }}, ms);
+            state.timers.add(tid);
+            return tid;
+          }}
+
+          function cancelTimer(tid) {{
+            if (tid === null || tid === undefined) return;
+            const state = getState();
+            const host = getHost();
+            try {{ (host.clearTimeout || clearTimeout)(tid); }} catch (e) {{}}
+            try {{ clearTimeout(tid); }} catch (e) {{}}
+            state.timers.delete(tid);
+          }}
+
+          function setStatus(msg) {{
+            const st = getState();
+            st.lastStatus = msg;
+            if (STATUS_EL) STATUS_EL.textContent = msg;
           }}
 
           function updateParentBanners(kind, segmentText, metaOverride) {{
@@ -2736,7 +2798,7 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
                 const stateEl = el.querySelector("[data-pl-state]");
                 if (stateEl) {{
                   if (kind === "playing") stateEl.textContent = modeText ? ("재생 중 · " + modeText) : "재생 중";
-                  else if (kind === "waiting") stateEl.textContent = modeText ? ("이동 대기 · " + modeText) : "이동 대기";
+                  else if (kind === "waiting") stateEl.textContent = modeText ? ("준비·대기 · " + modeText) : "준비·대기";
                   else if (kind === "done") stateEl.textContent = modeText ? ("재생 완료 · " + modeText) : "재생 완료";
                   else if (kind === "stopped") stateEl.textContent = "정지됨";
                   else stateEl.textContent = "대기 중";
@@ -2753,18 +2815,29 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
             }} catch (e) {{}}
           }}
 
+          function wakeUpSynth(synth, silentUnlock) {{
+            if (!synth) return;
+            try {{ synth.cancel(); }} catch (e) {{}}
+            try {{ synth.resume(); }} catch (e) {{}}
+            if (silentUnlock) {{
+              try {{
+                const UtterCtor = getUtteranceCtor();
+                if (UtterCtor) {{
+                  const u = new UtterCtor(" ");
+                  u.volume = 0;
+                  u.rate = 10;
+                  synth.speak(u);
+                }}
+              }} catch (e) {{}}
+            }}
+          }}
+
           function stopSpeech(showStoppedLabel, reasonText) {{
             const state = getState();
-            state.token += 1;
+            state.generation = (state.generation || 0) + 1;
+            state.token = state.generation;
             state.isPlaying = false;
-            if (state.startTimerId !== null && state.startTimerId !== undefined) {{
-              clearTimeout(state.startTimerId);
-              state.startTimerId = null;
-            }}
-            if (state.timerId !== null && state.timerId !== undefined) {{
-              clearTimeout(state.timerId);
-              state.timerId = null;
-            }}
+            clearAllTimers(state);
             state.utterances = [];
             try {{
               const host = getHost();
@@ -2783,32 +2856,39 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
               }}
               state.statusListeners = alive;
             }}
-            return state.token;
+            return state.generation;
+          }}
+
+          function isSpeakableText(text) {{
+            const stripped = (text || "").replace(/[\\s.,!?;:·•\\-_\\/()\\[\\]{{}}<>~`"'*#]+/g, "");
+            return stripped.length > 0;
           }}
 
           function splitIntoChunks(text, maxLen) {{
             const cleaned = (text || "").trim();
-            if (!cleaned) return [];
+            if (!isSpeakableText(cleaned)) return [];
             if (cleaned.length <= maxLen) return [cleaned];
             const sentences = cleaned.split(/(?<=[.!?])\\s+/);
             const chunks = [];
             let buf = "";
             for (const s of sentences) {{
-              if (!s) continue;
-              if (buf && (buf.length + 1 + s.length) > maxLen) {{
+              const part = (s || "").trim();
+              if (!isSpeakableText(part)) continue;
+              if (buf && (buf.length + 1 + part.length) > maxLen) {{
                 chunks.push(buf);
-                buf = s;
+                buf = part;
               }} else {{
-                buf = buf ? (buf + " " + s) : s;
+                buf = buf ? (buf + " " + part) : part;
               }}
             }}
-            if (buf) chunks.push(buf);
+            if (buf && isSpeakableText(buf)) chunks.push(buf);
             return chunks;
           }}
 
           function pickKoreanVoice(synth) {{
             try {{
               const voices = synth.getVoices ? synth.getVoices() : [];
+              if (!voices || voices.length === 0) return null;
               const koKr = voices.filter(v => v.lang && v.lang.toLowerCase() === "ko-kr");
               const preferredNames = ["natural", "google", "samsung", "sunhi", "injoon", "yuna", "heami", "sora"];
               const best = koKr.find(v => {{
@@ -2823,7 +2903,32 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
             }}
           }}
 
-          const TTS_RATE = {tts_rate:.2f};
+          function waitForVoices(synth, expectedGen, doneCb) {{
+            const state = getState();
+            let resolved = false;
+            const finish = () => {{
+              if (resolved || state.generation !== expectedGen) return;
+              resolved = true;
+              doneCb();
+            }};
+            try {{
+              const current = synth.getVoices ? synth.getVoices() : [];
+              if (current && current.length > 0) {{
+                finish();
+                return;
+              }}
+              if ("onvoiceschanged" in synth) {{
+                const prev = synth.onvoiceschanged;
+                synth.onvoiceschanged = () => {{
+                  try {{ if (typeof prev === "function") prev(); }} catch (e) {{}}
+                  const loaded = synth.getVoices ? synth.getVoices() : [];
+                  if (loaded && loaded.length > 0) finish();
+                }};
+              }}
+            }} catch (e) {{}}
+            // 최대 1초 대기 후 ko-KR / 기본 utterance fallback 진행
+            scheduleTimer(finish, 1000, expectedGen);
+          }}
 
           function clickParentButton(keyName, labelText) {{
             try {{
@@ -2849,146 +2954,388 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
             return false;
           }}
 
-          function runPayload(payload) {{
+          function estimateChunkMs(text) {{
+            const len = Math.max(1, (text || "").length);
+            const rawMs = Math.round((len * 165) / Math.max(0.7, TTS_RATE));
+            return Math.min(40000, Math.max(2200, rawMs));
+          }}
+
+          function runPayload(payload, fromUserClick) {{
             const synth = getSynth();
             const UtterCtor = getUtteranceCtor();
+            const state = getState();
+            const isPlaylist = Boolean(payload && payload.playlist_meta && payload.playlist_meta.is_playlist);
+            const hasNextCard = Boolean(payload && (payload.on_complete_button_key || payload.on_complete_button));
+
             if (!synth || !UtterCtor) {{
-              setStatus("이 브라우저는 음성 읽기(TTS)를 지원하지 않습니다.");
-              updateParentBanners("stopped", "브라우저 TTS 미지원");
+              setStatus("TTS 미지원 브라우저");
+              if (isPlaylist && hasNextCard) {{
+                updateParentBanners("waiting", "TTS 미지원·무음 감지 → 다음 문항 이동", payload.playlist_meta);
+                const myGen = stopSpeech(false);
+                scheduleTimer(() => {{
+                  clickParentButton(payload.on_complete_button_key, payload.on_complete_button);
+                }}, 1200, myGen);
+              }} else {{
+                updateParentBanners("stopped", "브라우저 TTS 미지원", payload && payload.playlist_meta);
+              }}
               return;
             }}
 
             if (RETRY_EL) RETRY_EL.style.display = "none";
-            const myToken = stopSpeech(false);
-            const state = getState();
-            const queue = [];
+            const myGen = stopSpeech(false);
+            state.activePlaylistMeta = payload.playlist_meta || null;
+            wakeUpSynth(synth, Boolean(fromUserClick));
 
+            const queue = [];
+            let totalEstimatedMs = 0;
             for (const seg of (payload.segments || [])) {{
               const chunks = splitIntoChunks(seg.text || "", 150);
               chunks.forEach((chunk, idx) => {{
                 const isLastChunk = idx === chunks.length - 1;
+                const pauseAfter = isLastChunk ? (seg.pause_after_ms || 0) : 280;
                 queue.push({{
                   text: chunk,
-                  pauseAfter: isLastChunk ? (seg.pause_after_ms || 0) : 280,
+                  pauseAfter: pauseAfter,
                   status: seg.status || "",
-                  segment: seg.segment || "",
+                  segment: seg.segment || "읽는 중",
                 }});
+                totalEstimatedMs += estimateChunkMs(chunk) + pauseAfter;
               }});
             }}
 
-            if (queue.length === 0) return;
+            let cardFinished = false;
+            let cardBackupTimer = null;
+            let spokenCount = 0;
+            let consecutiveSilentFails = 0;
 
-            state.isPlaying = true;
-            state.activePlaylistMeta = payload.playlist_meta || null;
-            let voice = pickKoreanVoice(synth);
-            let consecutiveErrors = 0;
-
-            function finishSequence(finalPauseMs) {{
-              if (state.token !== myToken) return;
-              if (payload.on_complete_button_key || payload.on_complete_button) {{
-                setStatus("⏭ 다음 문제 대기 중...");
-                updateParentBanners("waiting", "다음 문제 대기 중", payload.playlist_meta);
-                const delay = finalPauseMs > 0 ? finalPauseMs : 1500;
-                state.timerId = setTimeout(() => {{
-                  state.timerId = null;
-                  if (state.token !== myToken) return;
-                  state.isPlaying = false;
-                  const clicked = clickParentButton(
-                    payload.on_complete_button_key,
-                    payload.on_complete_button
-                  );
-                  if (!clicked) {{
-                    setStatus("⏭ '다음 문항'을 눌러 계속하세요.");
-                    updateParentBanners("idle", "대기 중", payload.playlist_meta);
-                  }}
-                }}, delay);
+            function clickNextWithRetry(attemptsLeft) {{
+              if (state.generation !== myGen) return;
+              const clicked = clickParentButton(
+                payload.on_complete_button_key,
+                payload.on_complete_button
+              );
+              if (clicked) return;
+              if (attemptsLeft > 1) {{
+                scheduleTimer(() => clickNextWithRetry(attemptsLeft - 1), 400, myGen);
               }} else {{
-                state.isPlaying = false;
-                setStatus("✓ 재생 완료");
-                updateParentBanners("done", "전체 재생 완료", payload.playlist_meta);
+                setStatus("⏭ '다음 문항'을 눌러 계속하세요.");
+                updateParentBanners("idle", "대기 중 (다음 문항 클릭)", payload.playlist_meta);
               }}
             }}
 
-            function playIndex(idx) {{
-              if (state.token !== myToken) return;
+            function finishCardOnce(reasonMsg, overrideDelayMs) {{
+              if (cardFinished || state.generation !== myGen) return;
+              cardFinished = true;
+              cancelTimer(cardBackupTimer);
+              cardBackupTimer = null;
+
+              if (hasNextCard) {{
+                const msg = reasonMsg || "다음 문제 대기 중";
+                setStatus("⏭ " + msg);
+                updateParentBanners("waiting", msg, payload.playlist_meta);
+                const lastPause = queue.length > 0 ? (queue[queue.length - 1].pauseAfter || 0) : 0;
+                const delay = overrideDelayMs !== undefined ? overrideDelayMs : (lastPause > 0 ? lastPause : 1500);
+                scheduleTimer(() => {{
+                  if (state.generation !== myGen) return;
+                  state.isPlaying = false;
+                  clickNextWithRetry(3);
+                }}, delay, myGen);
+              }} else {{
+                state.isPlaying = false;
+                const doneMsg = reasonMsg || "전체 재생 완료";
+                setStatus("✓ " + doneMsg);
+                updateParentBanners(spokenCount > 0 ? "done" : "stopped", doneMsg, payload.playlist_meta);
+                if (spokenCount === 0 && RETRY_EL) {{
+                  RETRY_EL.style.display = "inline-flex";
+                }}
+              }}
+            }}
+
+            // 유효 텍스트가 0자면 즉시 스킵하고 다음 문제로 전환
+            if (queue.length === 0) {{
+              finishCardOnce("유효 텍스트 없음 → 다음 문항 이동", 600);
+              return;
+            }}
+
+            // 발화 시작 전까지는 '준비 중' 상태 유지 (실제 onstart/speaking 확인 후 '재생 중' 전환)
+            setStatus("▶ 음성 준비 중...");
+            if (isPlaylist) {{
+              updateParentBanners("waiting", "음성 준비 중", payload.playlist_meta);
+            }}
+
+            // 카드 전체 백업 워치독 (onend/개별 워치독 누락 시에도 1회 자동 전환 보장)
+            if (hasNextCard) {{
+              const backupMs = Math.min(180000, Math.max(12000, totalEstimatedMs + 10000));
+              cardBackupTimer = scheduleTimer(() => {{
+                if (state.generation !== myGen || cardFinished) return;
+                try {{ synth.cancel(); }} catch (e) {{}}
+                finishCardOnce("재생 시간 초과 → 다음 문항 이동", 500);
+              }}, backupMs, myGen);
+            }}
+
+            function playChunk(idx, attempt) {{
+              if (state.generation !== myGen || cardFinished) return;
               if (idx >= queue.length) {{
-                finishSequence(0);
+                finishCardOnce();
                 return;
               }}
+
               const item = queue[idx];
-              const segLabel = item.segment || "읽는 중";
-              if (item.status) setStatus(item.status);
-              if (payload.playlist_meta && payload.playlist_meta.is_playlist) {{
-                updateParentBanners("playing", segLabel, payload.playlist_meta);
+              if (!isSpeakableText(item.text)) {{
+                playChunk(idx + 1, 0);
+                return;
               }}
 
+              let started = false;
+              let chunkDone = false;
+              let startWatchdog = null;
+              let speakingPoll = null;
+              let endWatchdog = null;
+              let resumePulse = null;
+
+              const clearChunkTimers = () => {{
+                cancelTimer(startWatchdog);
+                cancelTimer(speakingPoll);
+                cancelTimer(endWatchdog);
+                cancelTimer(resumePulse);
+                startWatchdog = null;
+                speakingPoll = null;
+                endWatchdog = null;
+                resumePulse = null;
+              }};
+
+              const advanceChunkOnce = (skipPause) => {{
+                if (chunkDone || state.generation !== myGen || cardFinished) return;
+                chunkDone = true;
+                clearChunkTimers();
+                if (idx + 1 >= queue.length) {{
+                  finishCardOnce();
+                  return;
+                }}
+                const waitMs = skipPause ? 120 : (item.pauseAfter || 0);
+                if (waitMs > 0) {{
+                  scheduleTimer(() => playChunk(idx + 1, 0), waitMs, myGen);
+                }} else {{
+                  playChunk(idx + 1, 0);
+                }}
+              }};
+
+              const markActuallyStarted = () => {{
+                if (started || chunkDone || state.generation !== myGen) return;
+                started = true;
+                spokenCount += 1;
+                consecutiveSilentFails = 0;
+                state.isPlaying = true;
+                cancelTimer(startWatchdog);
+                cancelTimer(speakingPoll);
+                startWatchdog = null;
+                speakingPoll = null;
+
+                if (item.status) setStatus(item.status);
+                if (isPlaylist) {{
+                  updateParentBanners("playing", item.segment, payload.playlist_meta);
+                }}
+
+                // 문장 길이 비례 예상 시간 + 4초 여유 종료 워치독
+                const endLimitMs = estimateChunkMs(item.text) + 4000;
+                endWatchdog = scheduleTimer(() => {{
+                  if (chunkDone || state.generation !== myGen) return;
+                  try {{ synth.cancel(); }} catch (e) {{}}
+                  advanceChunkOnce(true);
+                }}, endLimitMs, myGen);
+
+                // 크롬/안드로이드 14초 무음 일시정지 버그 방지
+                const pulseResume = () => {{
+                  if (chunkDone || state.generation !== myGen) return;
+                  try {{
+                    if (synth.paused) synth.resume();
+                  }} catch (e) {{}}
+                  resumePulse = scheduleTimer(pulseResume, 5000, myGen);
+                }};
+                resumePulse = scheduleTimer(pulseResume, 5000, myGen);
+              }};
+
+              const handleStartFailure = (errCode) => {{
+                if (chunkDone || state.generation !== myGen || cardFinished) return;
+                chunkDone = true;
+                clearChunkTimers();
+
+                if (errCode === "not-allowed") {{
+                  state.isPlaying = false;
+                  setStatus("브라우저 자동 재생 제한 — 재생을 눌러주세요");
+                  updateParentBanners("idle", "자동 재생 대기 (▶ 재생 클릭)", payload.playlist_meta);
+                  if (RETRY_EL) RETRY_EL.style.display = "inline-flex";
+                  cancelTimer(cardBackupTimer);
+                  return;
+                }}
+
+                if (attempt < 2) {{
+                  const nextAttempt = attempt + 1;
+                  const retryLabel = "음성 재시도 중 (" + nextAttempt + "/2)";
+                  setStatus("⟳ " + retryLabel);
+                  if (isPlaylist) {{
+                    updateParentBanners("waiting", retryLabel, payload.playlist_meta);
+                  }}
+                  wakeUpSynth(synth, false);
+                  scheduleTimer(() => playChunk(idx, nextAttempt), 140, myGen);
+                  return;
+                }}
+
+                // 최대 2회 재시도 후에도 무음/먹통인 경우
+                consecutiveSilentFails += 1;
+                try {{ synth.cancel(); }} catch (e) {{}}
+                if (spokenCount === 0 && consecutiveSilentFails >= 1) {{
+                  if (isPlaylist && hasNextCard) {{
+                    finishCardOnce("TTS 미지원·무음 감지 → 다음 문항 이동", 900);
+                  }} else {{
+                    state.isPlaying = false;
+                    setStatus("무음 감지 — ▶ 재생 버튼을 눌러주세요");
+                    updateParentBanners("stopped", "무음 감지 (▶ 재생 클릭)", payload.playlist_meta);
+                    if (RETRY_EL) RETRY_EL.style.display = "inline-flex";
+                    cancelTimer(cardBackupTimer);
+                  }}
+                  return;
+                }}
+                // 앞 문장은 정상 재생되었고 특정 청크만 실패한 경우 다음 청크로 스킵
+                if (idx + 1 >= queue.length) {{
+                  finishCardOnce();
+                }} else {{
+                  scheduleTimer(() => playChunk(idx + 1, 0), 120, myGen);
+                }}
+              }};
+
               const utter = new UtterCtor(item.text);
-              utter.lang = "ko-KR";
               utter.rate = TTS_RATE;
               utter.pitch = 1.0;
-              if (!voice) voice = pickKoreanVoice(synth);
-              if (voice) utter.voice = voice;
+
+              // 단계별 fallback: 0차 ko-KR + 선택 voice -> 1차 ko-KR 기본 -> 2차 lang 미지정 시스템 기본
+              if (attempt === 0) {{
+                utter.lang = "ko-KR";
+                const voice = pickKoreanVoice(synth);
+                if (voice) utter.voice = voice;
+              }} else if (attempt === 1) {{
+                utter.lang = "ko-KR";
+              }}
 
               state.utterances.push(utter);
 
               utter.onstart = () => {{
-                if (state.token !== myToken) return;
-                consecutiveErrors = 0;
-                if (item.status) setStatus(item.status);
-                if (payload.playlist_meta && payload.playlist_meta.is_playlist) {{
-                  updateParentBanners("playing", segLabel, payload.playlist_meta);
-                }}
+                markActuallyStarted();
               }};
 
-              const nextStep = () => {{
-                if (state.token !== myToken) return;
-                if (idx + 1 >= queue.length) {{
-                  finishSequence(item.pauseAfter || 0);
-                  return;
+              utter.onend = () => {{
+                if (!started) {{
+                  // 일부 엔진은 onstart 없이 짧은 발화 직후 onend만 호출함
+                  spokenCount += 1;
+                  consecutiveSilentFails = 0;
                 }}
-                if (item.pauseAfter > 0) {{
-                  state.timerId = setTimeout(() => {{
-                    state.timerId = null;
-                    playIndex(idx + 1);
-                  }}, item.pauseAfter);
-                }} else {{
-                  playIndex(idx + 1);
-                }}
+                advanceChunkOnce(false);
               }};
 
-              utter.onend = nextStep;
               utter.onerror = (ev) => {{
-                if (!ev) return;
-                if (ev.error === "canceled" || ev.error === "interrupted") return;
-                if (ev.error === "not-allowed") {{
-                  state.isPlaying = false;
-                  setStatus("브라우저 정책으로 자동 재생 대기 중");
-                  updateParentBanners("idle", "대기 중 (재생 버튼 클릭)", payload.playlist_meta);
-                  if (RETRY_EL) RETRY_EL.style.display = "inline-flex";
-                  return;
+                if (state.generation !== myGen || chunkDone) return;
+                const code = ev && ev.error ? ev.error : "unknown";
+                if (code === "canceled" || code === "interrupted") return;
+                if (!started) {{
+                  handleStartFailure(code);
+                }} else {{
+                  advanceChunkOnce(true);
                 }}
-                consecutiveErrors += 1;
-                if (consecutiveErrors >= 2 || ev.error === "synthesis-failed" || ev.error === "audio-busy") {{
-                  stopSpeech(true, "오류로 정지됨");
-                  if (RETRY_EL) RETRY_EL.style.display = "inline-flex";
-                  return;
-                }}
-                nextStep();
               }};
 
               try {{
+                if (synth.paused) synth.resume();
                 synth.speak(utter);
               }} catch (e) {{
-                stopSpeech(true, "오류로 정지됨");
-                if (RETRY_EL) RETRY_EL.style.display = "inline-flex";
+                handleStartFailure("exception");
+                return;
               }}
+
+              // onstart가 누락되는 일부 모바일 WebView 보완용 speaking/pending 확인
+              speakingPoll = scheduleTimer(() => {{
+                if (started || chunkDone || state.generation !== myGen) return;
+                try {{
+                  if (synth.speaking && !synth.paused) {{
+                    markActuallyStarted();
+                  }}
+                }} catch (e) {{}}
+              }}, 400, myGen);
+
+              // 2.5초 이내 onstart / speaking 미감지 시 워치독 재시도 또는 스킵
+              startWatchdog = scheduleTimer(() => {{
+                if (started || chunkDone || state.generation !== myGen) return;
+                try {{
+                  if (synth.speaking && !synth.paused) {{
+                    markActuallyStarted();
+                    return;
+                  }}
+                }} catch (e) {{}}
+                handleStartFailure("start-timeout");
+              }}, 2500, myGen);
             }}
 
-            playIndex(0);
+            // Chromium cancel 직후 speak 무음 버그 방지를 위해 짧은 wake-up 후 음성 목록 대기 및 시작
+            waitForVoices(synth, myGen, () => {{
+              scheduleTimer(() => playChunk(0, 0), 70, myGen);
+            }});
           }}
 
           const state = getState();
-          // 탭 숨김/종료 시 잔여 타이머 및 발화 큐 즉시 정리 (중복 리스너 방지)
+
+          // 1) 부모 문서에 사용자 클릭 직후 즉시 wake-up / 정지 리스너 1회 바인딩
+          try {{
+            const host = getHost();
+            const parentDoc = host && host.document;
+            if (host && parentDoc && !host.__chemTtsWakeupBound) {{
+              host.__chemTtsWakeupBound = true;
+              parentDoc.addEventListener("click", (ev) => {{
+                const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+                if (!btn || btn.disabled) return;
+                const playTrigger = btn.closest(
+                  '.st-key-btn_deck_play_start, [class*="st-key-btn_qm_tts_"], [class*="st-key-btn_qa_tts_"], .st-key-btn_playlist_next'
+                );
+                if (playTrigger) {{
+                  try {{
+                    const s = host.speechSynthesis || window.speechSynthesis;
+                    if (s) {{
+                      s.cancel();
+                      s.resume();
+                      const Ctor = host.SpeechSynthesisUtterance || window.SpeechSynthesisUtterance;
+                      if (Ctor) {{
+                        const u = new Ctor(" ");
+                        u.volume = 0;
+                        u.rate = 10;
+                        s.speak(u);
+                      }}
+                    }}
+                  }} catch (e) {{}}
+                  return;
+                }}
+                const stopTrigger = btn.closest(
+                  '.st-key-btn_playlist_stop, .st-key-btn_deck_play_stop_active, .st-key-btn_deck_play_stop, .st-key-btn_prev_card, .st-key-btn_next_card, .st-key-btn_mark_correct, .st-key-btn_mark_wrong, .st-key-btn_toggle_answer, .st-key-apply_deck_filter'
+                );
+                if (stopTrigger) {{
+                  const st = host.__chemTtsState;
+                  if (st) {{
+                    st.generation = (st.generation || 0) + 1;
+                    st.token = st.generation;
+                    st.isPlaying = false;
+                    if (st.timers && typeof st.timers.forEach === "function") {{
+                      st.timers.forEach((tid) => {{
+                        try {{ (host.clearTimeout || clearTimeout)(tid); }} catch (e) {{}}
+                        try {{ clearTimeout(tid); }} catch (e) {{}}
+                      }});
+                      st.timers.clear();
+                    }}
+                    st.utterances = [];
+                  }}
+                  try {{ if (host.speechSynthesis) host.speechSynthesis.cancel(); }} catch (e) {{}}
+                }}
+              }}, true);
+            }}
+          }} catch (e) {{}}
+
+          // 2) 탭 숨김/종료 시 잔여 타이머 및 발화 큐 즉시 정리 (중복 리스너 방지)
           try {{
             const host = getHost();
             const parentDoc = host && host.document;
@@ -2997,16 +3344,14 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
               const handleAbort = (reason) => {{
                 const st = host.__chemTtsState;
                 if (!st) return;
-                if (st.isPlaying || st.timerId !== null || st.startTimerId !== null) {{
-                  st.token += 1;
+                const hasTimers = st.timers && st.timers.size > 0;
+                if (st.isPlaying || hasTimers) {{
+                  st.generation = (st.generation || 0) + 1;
+                  st.token = st.generation;
                   st.isPlaying = false;
-                  if (st.startTimerId !== null && st.startTimerId !== undefined) {{
-                    clearTimeout(st.startTimerId);
-                    st.startTimerId = null;
-                  }}
-                  if (st.timerId !== null && st.timerId !== undefined) {{
-                    clearTimeout(st.timerId);
-                    st.timerId = null;
+                  if (st.timers && st.timers.forEach) {{
+                    st.timers.forEach((tid) => {{ try {{ clearTimeout(tid); }} catch (e) {{}} }});
+                    st.timers.clear();
                   }}
                   st.utterances = [];
                   try {{ if (host.speechSynthesis) host.speechSynthesis.cancel(); }} catch (e) {{}}
@@ -3043,20 +3388,19 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
             }}
           }} catch (e) {{}}
 
+          // 음성 목록 사전 워밍업
           try {{
             const s = getSynth();
             if (s && s.getVoices) {{
               s.getVoices();
-              if ("onvoiceschanged" in s) {{
-                s.onvoiceschanged = () => s.getVoices();
-              }}
             }}
           }} catch (e) {{}}
+
           if (STATUS_EL) {{
             state.statusListeners.push(setStatus);
           }}
           if (RETRY_EL && PAYLOAD) {{
-            RETRY_EL.addEventListener("click", () => runPayload(PAYLOAD));
+            RETRY_EL.addEventListener("click", () => runPayload(PAYLOAD, true));
           }}
           if (STOP_EL) {{
             STOP_EL.addEventListener("click", () => {{
@@ -3070,10 +3414,10 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
 
           if (PAYLOAD && PAYLOAD.id && state.lastPayloadId !== PAYLOAD.id) {{
             state.lastPayloadId = PAYLOAD.id;
-            state.startTimerId = setTimeout(() => {{
-              state.startTimerId = null;
-              runPayload(PAYLOAD);
-            }}, 100);
+            const bootGen = state.generation;
+            scheduleTimer(() => {{
+              runPayload(PAYLOAD, false);
+            }}, 80, bootGen);
           }} else if (PAYLOAD && PAYLOAD.id && state.lastPayloadId === PAYLOAD.id) {{
             if (state.isPlaying && state.lastStatus) {{
               if (STATUS_EL) STATUS_EL.textContent = state.lastStatus;
@@ -3413,8 +3757,8 @@ def main():
         )
         render_playlist_status_banner(
             mode=st.session_state.get("playlist_mode", deck_tts_mode) if is_pl_running else deck_tts_mode,
-            status_kind="playing" if is_pl_running else st.session_state.get("playlist_status", "idle"),
-            segment_text=st.session_state.get("playlist_segment", "대기 중"),
+            status_kind=st.session_state.get("playlist_status", "waiting") if is_pl_running else st.session_state.get("playlist_status", "idle"),
+            segment_text=st.session_state.get("playlist_segment", "음성 준비 중" if is_pl_running else "대기 중"),
             pos=(pl_cur_idx + 1) if is_pl_running else 0,
             total=len(pl_valid_ids) if is_pl_running else playable_count,
             card=active_card_preview,
@@ -3446,8 +3790,8 @@ def main():
                         st.session_state["playlist_ids"] = playlist_ids
                         st.session_state["playlist_index"] = 0
                         st.session_state["playlist_mode"] = deck_tts_mode
-                        st.session_state["playlist_status"] = "playing"
-                        st.session_state["playlist_segment"] = "문제 읽는 중"
+                        st.session_state["playlist_status"] = "waiting"
+                        st.session_state["playlist_segment"] = "음성 준비 중"
                         sync_card_for_playlist(
                             cards_by_id[playlist_ids[0]],
                             deck_tts_mode,
@@ -3485,8 +3829,8 @@ def main():
         if pl_ids and 0 <= pl_idx < len(pl_ids):
             render_playlist_status_banner(
                 mode=pl_mode,
-                status_kind=st.session_state.get("playlist_status", "playing"),
-                segment_text=st.session_state.get("playlist_segment", "문제 읽는 중"),
+                status_kind=st.session_state.get("playlist_status", "waiting"),
+                segment_text=st.session_state.get("playlist_segment", "음성 준비 중"),
                 pos=pl_idx + 1,
                 total=len(pl_ids),
                 card=cards_by_id[pl_ids[pl_idx]],
@@ -3501,8 +3845,8 @@ def main():
                 ):
                     next_idx = pl_idx + 1
                     st.session_state["playlist_index"] = next_idx
-                    st.session_state["playlist_status"] = "playing"
-                    st.session_state["playlist_segment"] = "문제 읽는 중"
+                    st.session_state["playlist_status"] = "waiting"
+                    st.session_state["playlist_segment"] = "음성 준비 중"
                     sync_card_for_playlist(
                         cards_by_id[pl_ids[next_idx]],
                         pl_mode,
