@@ -24,23 +24,206 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# 스마트폰(갤럭시 S25+) 화면 및 터치 편의성 최적화 CSS
+# 장시간 학습 집중도 & 모바일(갤럭시 S25+) 최적화 UI/CSS
 st.markdown(
     """
     <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css');
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap');
+
+    html, body, .stApp, [data-testid="stAppViewContainer"] {
+        background-color: #F8FAFC !important;
+        color: #1E293B !important;
+        font-family: 'Pretendard', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+    }
+    [data-testid="stHeader"] {
+        background-color: rgba(248, 250, 252, 0.88) !important;
+        backdrop-filter: blur(8px);
+    }
     .block-container {
         max-width: 560px;
-        padding-top: 0.9rem;
-        padding-bottom: 2.8rem;
-        padding-left: 0.9rem;
-        padding-right: 0.9rem;
+        padding-top: 0.75rem;
+        padding-bottom: 3rem;
+        padding-left: 1rem;
+        padding-right: 1rem;
     }
-    /* 모바일에서도 2열 버튼 그룹이 세로로 무너지지 않고 넘치지 않도록 기본 보호 */
+    /* 보조 텍스트(캡션 등) 슬레이트 회색 톤 통일 */
+    [data-testid="stCaptionContainer"],
+    .stCaption,
+    small {
+        color: #64748B !important;
+    }
+    /* Expander 카드화 (설정/새 문제/로그아웃 패널) */
+    [data-testid="stExpander"] {
+        background-color: #FFFFFF !important;
+        border: 1px solid #E2E8F0 !important;
+        border-radius: 14px !important;
+        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+        margin-bottom: 10px !important;
+        overflow: hidden;
+    }
+    [data-testid="stExpander"] summary {
+        color: #1E293B !important;
+        font-weight: 600 !important;
+        font-size: 0.92rem !important;
+        padding-top: 0.55rem !important;
+        padding-bottom: 0.55rem !important;
+    }
+    /* 상단 지표(점수 · 콤보 · 정답률) 모바일 가로 1줄 3열 고정 바 */
+    .metric-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        margin: 0.15rem 0 0.75rem 0;
+        width: 100%;
+        box-sizing: border-box;
+    }
+    .metric-card {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 999px;
+        padding: 0.48rem 0.5rem;
+        text-align: center;
+        box-sizing: border-box;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+    .metric-label {
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #64748B;
+        line-height: 1.15;
+        margin-bottom: 2px;
+        white-space: nowrap;
+    }
+    .metric-value {
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: #1E293B;
+        line-height: 1.2;
+        white-space: nowrap;
+    }
+    /* 학습 카드 공통 & 영역별 포인트 스타일 */
+    .study-card {
+        background-color: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 16px;
+        padding: 18px 20px;
+        margin: 12px 0;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+        box-sizing: border-box;
+    }
+    .card-question {
+        background-color: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-left: 4px solid #2563EB;
+    }
+    .card-answer {
+        background-color: #F0FDF4;
+        border: 1px solid #BBF7D0;
+        border-left: 4px solid #16A34A;
+    }
+    .card-hint {
+        background-color: #FFFBEB;
+        border: 1px solid #FDE68A;
+        border-left: 4px solid #D97706;
+        padding: 16px 18px;
+        margin: 10px 0;
+    }
+    /* 암기 비법 카드 (Streamlit 컨테이너 내부 순수 마크다운 유지 + 바이올렛 틴트) */
+    .st-key-mnemonic_card {
+        background-color: #F5F3FF !important;
+        border: 1px solid #DDD6FE !important;
+        border-left: 4px solid #7C3AED !important;
+        border-radius: 16px !important;
+        padding: 18px 20px !important;
+        margin: 12px 0 !important;
+        box-shadow: 0 2px 10px rgba(124, 58, 237, 0.05) !important;
+    }
+    .st-key-mnemonic_card [data-testid="stMarkdownContainer"] p,
+    .st-key-mnemonic_card [data-testid="stMarkdownContainer"] li {
+        color: #1E293B !important;
+        font-size: 0.99rem !important;
+        line-height: 1.72 !important;
+    }
+    .card-meta-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 10px;
+    }
+    .deck-badge {
+        display: inline-block;
+        padding: 0.22rem 0.65rem;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        background-color: #EFF6FF;
+        color: #1D4ED8;
+        border: 1px solid #BFDBFE;
+    }
+    .card-stats {
+        font-size: 0.78rem;
+        font-weight: 500;
+        color: #64748B;
+    }
+    .card-section-tag {
+        font-size: 0.8rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        margin-bottom: 6px;
+    }
+    .tag-question { color: #2563EB; }
+    .tag-answer { color: #15803D; }
+    .tag-hint { color: #B45309; }
+    .question-body {
+        font-size: 1.13rem;
+        font-weight: 600;
+        line-height: 1.65;
+        color: #1E293B;
+        word-break: keep-all;
+    }
+    .answer-body {
+        font-size: 1.01rem;
+        font-weight: 400;
+        line-height: 1.72;
+        color: #1E293B;
+        word-break: keep-all;
+    }
+    .hint-body {
+        font-size: 0.99rem;
+        font-weight: 400;
+        line-height: 1.68;
+        color: #1E293B;
+        word-break: keep-all;
+    }
+    .btn-group-sep {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 14px 0 6px 0;
+        color: #64748B;
+        font-size: 0.78rem;
+        font-weight: 600;
+    }
+    .btn-group-sep::before,
+    .btn-group-sep::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: #E2E8F0;
+    }
+    /* 모바일에서도 2열 버튼 그룹이 세로로 무너지지 않고 균일하게 유지 */
     div[data-testid="stHorizontalBlock"] {
         display: flex !important;
         flex-direction: row !important;
         flex-wrap: nowrap !important;
-        gap: 0.5rem !important;
+        gap: 0.55rem !important;
         align-items: stretch !important;
         width: 100% !important;
         box-sizing: border-box !important;
@@ -53,6 +236,7 @@ st.markdown(
         display: flex !important;
         flex-direction: column !important;
     }
+    /* 기본(보조 액션) 중립 카드형 버튼 스타일 — 크기 완전 통일 */
     div.stButton > button,
     div.stFormSubmitButton > button {
         width: 100% !important;
@@ -60,12 +244,15 @@ st.markdown(
         max-width: 100% !important;
         min-height: 46px !important;
         height: 46px !important;
-        padding: 0 0.6rem !important;
-        font-size: 0.9rem !important;
+        padding: 0 0.65rem !important;
+        font-size: 0.91rem !important;
         font-weight: 600 !important;
         line-height: 1.2 !important;
         border-radius: 12px !important;
-        border: 1px solid rgba(128, 128, 128, 0.28) !important;
+        background-color: #FFFFFF !important;
+        color: #1E293B !important;
+        border: 1px solid #CBD5E1 !important;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
         white-space: nowrap !important;
         overflow: hidden !important;
         text-overflow: ellipsis !important;
@@ -73,11 +260,24 @@ st.markdown(
         align-items: center !important;
         justify-content: center !important;
         box-sizing: border-box !important;
-        transition: transform 0.08s ease, border-color 0.15s ease, background-color 0.15s ease;
+        transition: transform 0.08s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
     }
-    div.stButton > button:active,
-    div.stFormSubmitButton > button:active {
+    div.stButton > button:hover:not(:disabled),
+    div.stFormSubmitButton > button:hover:not(:disabled) {
+        background-color: #F1F5F9 !important;
+        border-color: #94A3B8 !important;
+    }
+    div.stButton > button:active:not(:disabled),
+    div.stFormSubmitButton > button:active:not(:disabled) {
         transform: scale(0.985);
+    }
+    div.stButton > button:disabled,
+    div.stFormSubmitButton > button:disabled {
+        opacity: 0.45 !important;
+        background-color: #F8FAFC !important;
+        color: #94A3B8 !important;
+        border-color: #E2E8F0 !important;
+        box-shadow: none !important;
     }
     /* 퀴즈 액션 버튼 영역 전용: 좌/우 열 동일 너비(width: 100%), 왼쪽 열 유지, 오른쪽 열 우측 정렬 */
     .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"],
@@ -100,7 +300,6 @@ st.markdown(
     .st-key-quiz_action_buttons div[data-testid="stVerticalBlock"] {
         flex-direction: column !important;
     }
-    /* 오른쪽 컬럼(2번째 열)만 오른쪽 정렬(justify-content: flex-end) 적용 */
     .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:nth-child(2),
     .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="column"]:nth-child(2),
     .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:nth-child(2) div[data-testid="stVerticalBlock"],
@@ -117,77 +316,92 @@ st.markdown(
     .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="column"]:nth-child(2) div.stButton {
         justify-content: flex-end !important;
     }
-    .st-key-quiz_action_buttons div[data-testid="stButton"] > button,
-    .st-key-quiz_action_buttons div.stButton > button {
-        width: 100% !important;
-        min-width: 0 !important;
-        max-width: 100% !important;
+    /* 버튼 시각적 계층 구분: 핵심 액션 / 편집 액션 / 삭제 액션 */
+    /* 1) 핵심 액션: 정답 확인/숨기기 (슬레이트 블루 채움) */
+    .st-key-btn_toggle_answer button,
+    .st-key-apply_deck_filter button {
+        background-color: #2563EB !important;
+        color: #FFFFFF !important;
+        border: 1px solid #2563EB !important;
+        box-shadow: 0 2px 6px rgba(37, 99, 235, 0.22) !important;
     }
-    @media (max-width: 420px) {
-        .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] {
-            gap: 0.4rem !important;
+    .st-key-btn_toggle_answer button:hover:not(:disabled),
+    .st-key-apply_deck_filter button:hover:not(:disabled) {
+        background-color: #1D4ED8 !important;
+        border-color: #1D4ED8 !important;
+    }
+    /* 2) 핵심 채점 액션: 맞았어요 (에메랄드 틴트) / 틀렸어요 (소프트 로즈 틴트) */
+    .st-key-btn_mark_correct button {
+        background-color: #ECFDF5 !important;
+        color: #15803D !important;
+        border: 1.5px solid #86EFAC !important;
+    }
+    .st-key-btn_mark_correct button:hover:not(:disabled) {
+        background-color: #DCFCE7 !important;
+        border-color: #4ADE80 !important;
+    }
+    .st-key-btn_mark_wrong button {
+        background-color: #FFF1F2 !important;
+        color: #BE123C !important;
+        border: 1.5px solid #FDA4AF !important;
+    }
+    .st-key-btn_mark_wrong button:hover:not(:disabled) {
+        background-color: #FFE4E6 !important;
+        border-color: #FB7185 !important;
+    }
+    /* 3) 관리·편집 액션 (차분한 뉴트럴 그레이) */
+    [class*="st-key-toggle_edit_"] button {
+        background-color: #F8FAFC !important;
+        color: #475569 !important;
+        border: 1px solid #CBD5E1 !important;
+        box-shadow: none !important;
+    }
+    [class*="st-key-toggle_edit_"] button:hover:not(:disabled) {
+        background-color: #F1F5F9 !important;
+        color: #1E293B !important;
+    }
+    /* 4) 삭제 액션 (은은한 레드 톤 텍스트/테두리 #DC2626로 실수 클릭 방지) */
+    [class*="st-key-del_"] button,
+    [class*="st-key-toggle_del_card_"] button,
+    [class*="st-key-exec_del_card_"] button {
+        background-color: #FEF2F2 !important;
+        color: #DC2626 !important;
+        border: 1px solid #FCA5A5 !important;
+        box-shadow: none !important;
+    }
+    [class*="st-key-del_"] button:hover:not(:disabled),
+    [class*="st-key-toggle_del_card_"] button:hover:not(:disabled),
+    [class*="st-key-exec_del_card_"] button:hover:not(:disabled) {
+        background-color: #FEE2E2 !important;
+        border-color: #DC2626 !important;
+    }
+    [class*="st-key-del_"] button:disabled {
+        background-color: #F8FAFC !important;
+        color: #94A3B8 !important;
+        border-color: #E2E8F0 !important;
+    }
+    /* 모바일(갤럭시 S25+ 등 좁은 화면) 여백·폰트·터치 간격 미세 조정 */
+    @media (max-width: 440px) {
+        .block-container {
+            padding-left: 0.78rem;
+            padding-right: 0.78rem;
         }
-        .st-key-quiz_action_buttons div[data-testid="stButton"] > button,
-        .st-key-quiz_action_buttons div.stButton > button {
+        .study-card {
+            padding: 16px 16px;
+        }
+        .question-body {
+            font-size: 1.1rem;
+        }
+        div[data-testid="stHorizontalBlock"] {
+            gap: 0.42rem !important;
+        }
+        div.stButton > button,
+        div.stFormSubmitButton > button {
+            min-height: 44px !important;
+            height: 44px !important;
             padding: 0 0.45rem !important;
             font-size: 0.85rem !important;
         }
-    }
-    /* 상단 지표(점수 · 콤보 · 정답률) 모바일 가로 1줄 3열 고정 그리드 */
-    .metric-grid {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 8px;
-        margin: 0.25rem 0 0.85rem 0;
-        width: 100%;
-        box-sizing: border-box;
-    }
-    .metric-card {
-        background: rgba(128, 128, 128, 0.07);
-        border: 1px solid rgba(128, 128, 128, 0.2);
-        border-radius: 14px;
-        padding: 0.55rem 0.45rem;
-        text-align: center;
-        box-sizing: border-box;
-    }
-    .metric-label {
-        font-size: 0.76rem;
-        font-weight: 600;
-        opacity: 0.72;
-        margin-bottom: 0.15rem;
-        white-space: nowrap;
-    }
-    .metric-value {
-        font-size: 1.22rem;
-        font-weight: 700;
-        line-height: 1.2;
-        white-space: nowrap;
-    }
-    .card-box {
-        background-color: rgba(128, 128, 128, 0.06);
-        border: 1px solid rgba(128, 128, 128, 0.2);
-        border-radius: 16px;
-        padding: 1.05rem 1.1rem;
-        margin: 0.55rem 0 0.55rem 0;
-        line-height: 1.65;
-        font-size: 1.02rem;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-    }
-    .answer-box {
-        background-color: rgba(16, 185, 129, 0.07);
-        border: 1px solid rgba(16, 185, 129, 0.3);
-    }
-    .deck-badge {
-        display: inline-block;
-        padding: 0.24rem 0.65rem;
-        border-radius: 999px;
-        font-size: 0.8rem;
-        font-weight: 600;
-        background-color: rgba(37, 99, 235, 0.13);
-        margin-bottom: 0.55rem;
-    }
-    .section-divider {
-        margin: 0.35rem 0;
     }
     </style>
     """,
@@ -1888,70 +2102,39 @@ def main():
         st.info("🔄 이전 학습 진행 상태를 이어서 복원했습니다.")
     if st.session_state.get("session_sync_warning"):
         st.warning(st.session_state["session_sync_warning"])
-
-    # 새 문제 추가 (접이식 관리 패널 — 빈 테이블에서도 추가 가능)
-    with st.expander("➕ 새 문제 추가", expanded=False):
-        with st.form("add_flashcard_form", clear_on_submit=True):
-            existing_choices = ["(새 덱 이름 직접 입력)"] + deck_options
-            default_idx = 0
-            if st.session_state["active_decks"]:
-                first_active = st.session_state["active_decks"][0]
-                if first_active in deck_options:
-                    default_idx = existing_choices.index(first_active)
-            elif deck_options:
-                default_idx = 1
-
-            chosen_deck = st.selectbox(
-                "기존 덱 선택",
-                options=existing_choices,
-                index=default_idx,
-            )
-            custom_deck = st.text_input(
-                "새 덱 이름 직접 입력 (입력 시 우선 적용)",
-                placeholder="새 덱 이름을 입력하거나 비워 두면 위 선택 덱 사용",
-            )
-            new_question = st.text_area(
-                "문제 (question)",
-                height=90,
-                placeholder="추가할 문제를 입력하세요",
-            )
-            new_answer = st.text_area(
-                "정답 (answer)",
-                height=120,
-                placeholder="추가할 정답을 입력하세요",
-            )
-            submitted_add = st.form_submit_button("💾 문제 추가")
-
-        if submitted_add:
-            target_deck = custom_deck.strip() or (
-                "" if chosen_deck == "(새 덱 이름 직접 입력)" else chosen_deck
-            )
-            q_clean = new_question.strip()
-            a_clean = new_answer.strip()
-            if not target_deck or not q_clean or not a_clean:
-                st.warning("덱 이름, 문제, 정답을 모두 입력해 주세요.")
-            else:
-                inserted, add_err = insert_flashcard_in_db(supabase, target_deck, q_clean, a_clean)
-                if add_err:
-                    st.error(add_err)
-                else:
-                    save_study_session_to_db(supabase)
-                    st.session_state["card_crud_success"] = (
-                        f"✅ 새 문제를 '{target_deck}' 덱에 추가했습니다."
-                    )
-                    st.session_state["card_crud_error"] = None
-                    st.rerun()
-
     if st.session_state.get("card_crud_success"):
         st.success(st.session_state.pop("card_crud_success"))
     if st.session_state.get("card_crud_error"):
         st.error(st.session_state.pop("card_crud_error"))
 
     if not all_cards:
-        st.warning("Supabase `flashcards` 테이블에 문항이 없습니다. 위 `➕ 새 문제 추가`로 문항을 등록하거나 CSV 업로드를 확인해 주세요.")
+        st.warning(
+            "Supabase `flashcards` 테이블에 문항이 없습니다. 아래 `➕ 새 문제 추가`로 문항을 등록하거나 CSV 업로드를 확인해 주세요."
+        )
+        with st.expander("➕ 새 문제 추가", expanded=True):
+            with st.form("add_flashcard_form_empty", clear_on_submit=True):
+                custom_deck_empty = st.text_input("덱 이름 (deck_name)", placeholder="예: 1. 지도사 복습")
+                new_q_empty = st.text_area("문제 (question)", height=90, placeholder="추가할 문제를 입력하세요")
+                new_a_empty = st.text_area("정답 (answer)", height=120, placeholder="추가할 정답을 입력하세요")
+                if st.form_submit_button("💾 문제 추가"):
+                    if not custom_deck_empty.strip() or not new_q_empty.strip() or not new_a_empty.strip():
+                        st.warning("덱 이름, 문제, 정답을 모두 입력해 주세요.")
+                    else:
+                        _, add_err = insert_flashcard_in_db(
+                            supabase,
+                            custom_deck_empty.strip(),
+                            new_q_empty.strip(),
+                            new_a_empty.strip(),
+                        )
+                        if add_err:
+                            st.error(add_err)
+                        else:
+                            save_study_session_to_db(supabase)
+                            st.session_state["card_crud_success"] = "✅ 새 문제를 추가했습니다."
+                            st.rerun()
         return
 
-    # 덱 다중 선택 (임시 선택 후 '✅ 선택한 덱 적용' 버튼으로만 활성 필터 반영)
+    # 덱 필터 상태 정리 및 현재 출제 범위 계산
     st.session_state["active_decks"] = [
         d for d in st.session_state["active_decks"] if d in deck_options
     ]
@@ -1963,56 +2146,21 @@ def main():
         ]
 
     modes = ["랜덤 출제", "오답/취약 우선"]
-    with st.container(border=True):
-        draft_decks = st.multiselect(
-            "덱 선택 (미선택 시 전체 덱)",
-            options=deck_options,
-            key="deck_multiselect",
-            placeholder="원하는 덱을 1개 이상 선택하세요 (비우면 전체 덱)",
-        )
-        draft_pick_mode = st.selectbox(
-            "출제 방식",
-            modes,
-            index=modes.index(st.session_state["pick_mode"]) if st.session_state["pick_mode"] in modes else 0,
-        )
-        has_pending_filter = (
-            sorted(draft_decks) != sorted(st.session_state["active_decks"])
-            or draft_pick_mode != st.session_state["pick_mode"]
-        )
-        if has_pending_filter:
-            st.info("선택 변경됨 — '✅ 선택한 덱 적용'을 누르세요")
-
-        if st.button("✅ 선택한 덱 적용", key="apply_deck_filter"):
-            stop_deck_autoplay()
-            st.session_state["active_decks"] = list(draft_decks)
-            st.session_state["pick_mode"] = draft_pick_mode
-            reset_random_queue()
-            applied_cards = (
-                all_cards
-                if not st.session_state["active_decks"]
-                else [c for c in all_cards if c.get("deck_name") in st.session_state["active_decks"]]
-            )
-            first_card = (
-                pick_next_card(applied_cards, draft_pick_mode, None, is_initial=True)
-                if applied_cards
-                else None
-            )
-            st.session_state["card_history"] = [first_card["id"]] if first_card else []
-            st.session_state["history_index"] = 0
-            reset_card_view_state()
-            save_study_session_to_db(supabase)
-            st.rerun()
-
     active_decks = st.session_state["active_decks"]
     pick_mode = st.session_state["pick_mode"]
+    if pick_mode not in modes:
+        pick_mode = "랜덤 출제"
+        st.session_state["pick_mode"] = pick_mode
+
     filtered_cards = (
         all_cards
         if not active_decks
         else [c for c in all_cards if c.get("deck_name") in active_decks]
     )
     if not filtered_cards:
-        st.warning("적용된 덱에 출제 가능한 문항이 없습니다. 덱을 다시 선택해 적용해 주세요.")
-        return
+        filtered_cards = all_cards
+        st.session_state["active_decks"] = []
+        active_decks = []
 
     cards_by_id = {c["id"]: c for c in filtered_cards}
 
@@ -2036,15 +2184,63 @@ def main():
     remaining_random_count = len(
         [cid for cid in st.session_state.get("random_queue", []) if cid in cards_by_id]
     )
-    scope_caption = (
-        f"적용된 출제 범위: {'전체 덱' if not active_decks else f'{len(active_decks)}개 덱 선택'} · 총 {len(filtered_cards)}문항"
+    deck_summary_label = "전체 덱" if not active_decks else f"{len(active_decks)}개 덱"
+    remaining_suffix = f" · 남은 {remaining_random_count}" if pick_mode == "랜덤 출제" else ""
+    pending_before_open = (
+        sorted(st.session_state.get("deck_multiselect", [])) != sorted(active_decks)
+        or (
+            "draft_pick_mode_select" in st.session_state
+            and st.session_state["draft_pick_mode_select"] != pick_mode
+        )
     )
-    if pick_mode == "랜덤 출제":
-        scope_caption += f" · 미출제 남은 문항 {remaining_random_count}개"
-    st.caption(scope_caption)
+    settings_expanded = bool(pending_before_open or st.session_state.get("deck_play_active"))
 
-    # 선택한 덱 전체 듣기 패널 (화면 자동 동기화 지원)
-    with st.container(border=True):
+    # 상단 접이식 학습 설정 패널 (실제 문제 카드가 화면 상단에 가깝게 배치되도록 정돈)
+    with st.expander(
+        f"⚙️ 학습 설정 · {deck_summary_label} ({len(filtered_cards)}문항{remaining_suffix})",
+        expanded=settings_expanded,
+    ):
+        draft_decks = st.multiselect(
+            "덱 선택 (미선택 시 전체 덱)",
+            options=deck_options,
+            key="deck_multiselect",
+            placeholder="원하는 덱을 1개 이상 선택하세요 (비우면 전체 덱)",
+        )
+        draft_pick_mode = st.selectbox(
+            "출제 방식",
+            modes,
+            index=modes.index(pick_mode),
+            key="draft_pick_mode_select",
+        )
+        has_pending_filter = (
+            sorted(draft_decks) != sorted(active_decks)
+            or draft_pick_mode != pick_mode
+        )
+        if has_pending_filter:
+            st.info("선택 변경됨 — '✅ 선택한 덱 적용'을 누르세요")
+
+        if st.button("✅ 선택한 덱 적용", key="apply_deck_filter", use_container_width=True):
+            stop_deck_autoplay()
+            st.session_state["active_decks"] = list(draft_decks)
+            st.session_state["pick_mode"] = draft_pick_mode
+            reset_random_queue()
+            applied_cards = (
+                all_cards
+                if not st.session_state["active_decks"]
+                else [c for c in all_cards if c.get("deck_name") in st.session_state["active_decks"]]
+            )
+            first_card = (
+                pick_next_card(applied_cards, draft_pick_mode, None, is_initial=True)
+                if applied_cards
+                else None
+            )
+            st.session_state["card_history"] = [first_card["id"]] if first_card else []
+            st.session_state["history_index"] = 0
+            reset_card_view_state()
+            save_study_session_to_db(supabase)
+            st.rerun()
+
+        st.markdown("---")
         deck_tts_mode = st.radio(
             "🎧 선택 덱 전체 듣기 방식",
             ["문제 + 정답", "문제 + 암기 비법"],
@@ -2066,10 +2262,10 @@ def main():
         playable_count = len(playable_cards)
         if deck_tts_mode == "문제 + 암기 비법":
             if only_with_mnemonic:
-                st.caption(f"재생 대상 {playable_count}문항 (암기 비법 저장 문항만 재생 · 문항 간 1.8초 간격)")
+                st.caption(f"재생 대상 {playable_count}문항 (암기 비법 저장 문항만 · 1.8초 간격)")
             else:
                 st.caption(
-                    f"재생 대상 {playable_count}문항 (암기 비법 저장 {mnemonic_saved_count}/{len(filtered_cards)}문항 · 미저장 문항은 정답으로 대체)"
+                    f"재생 대상 {playable_count}문항 (비법 저장 {mnemonic_saved_count}/{len(filtered_cards)} · 미저장 시 정답 대체)"
                 )
         else:
             st.caption(f"재생 대상 {playable_count}문항 · 문항 간 1.8초 간격")
@@ -2080,6 +2276,7 @@ def main():
                 "🎧 선택 덱 전체 듣기",
                 disabled=(playable_count == 0),
                 key="btn_deck_play_start",
+                use_container_width=True,
             ):
                 playable_ids = [c["id"] for c in playable_cards]
                 st.session_state["deck_play_active"] = True
@@ -2095,7 +2292,7 @@ def main():
                 )
                 st.rerun()
         with col_dp_stop:
-            if st.button("⏹️ 듣기 정지", key="btn_deck_play_stop"):
+            if st.button("⏹️ 듣기 정지", key="btn_deck_play_stop", use_container_width=True):
                 stop_deck_autoplay()
                 st.rerun()
 
@@ -2104,11 +2301,9 @@ def main():
             dp_idx = st.session_state.get("deck_play_idx", 0)
             dp_mode = st.session_state.get("deck_play_mode", deck_tts_mode)
             if dp_ids and 0 <= dp_idx < len(dp_ids):
-                st.caption(
-                    f"🔊 전체 듣기 진행 중: {dp_idx + 1} / {len(dp_ids)}문항 ({dp_mode})"
-                )
+                st.caption(f"🔊 전체 듣기 진행 중: {dp_idx + 1} / {len(dp_ids)}문항 ({dp_mode})")
                 if dp_idx < len(dp_ids) - 1:
-                    if st.button("⏭️ 다음 문항 바로 듣기", key="btn_deck_play_next"):
+                    if st.button("⏭️ 다음 문항 바로 듣기", key="btn_deck_play_next", use_container_width=True):
                         next_idx = dp_idx + 1
                         st.session_state["deck_play_idx"] = next_idx
                         sync_card_for_deck_play(
@@ -2121,6 +2316,13 @@ def main():
                         st.rerun()
             else:
                 st.session_state["deck_play_active"] = False
+
+        st.markdown("---")
+        show_individual_tts = st.toggle(
+            "🔊 개별 듣기 버튼 보기 (문제·정답·힌트·비법)",
+            value=False,
+            key="show_individual_tts",
+        )
 
     if st.session_state.pop("random_queue_round_notice", False):
         st.info("🔄 선택한 덱의 모든 문제를 다 풀어 새 순서로 다시 출제합니다")
@@ -2136,22 +2338,21 @@ def main():
     answer_tts = clean_text_for_tts(card["answer"])
     mnemonic_all_tts = build_mnemonic_tts_text(mnemonic_data)
 
-    # 개별 듣기 버튼(문제/정답/힌트/암기비법) 온오프 토글 (기본 숨김으로 화면 간결 유지)
-    show_individual_tts = st.toggle(
-        "🔊 개별 듣기 버튼 보기",
-        value=False,
-        key="show_individual_tts",
-    )
-
     # ==========================================================
     # 1) 콘텐츠 카드 묶음: [문제] -> [정답] -> [3단계 힌트] -> [암기 비법] 연속 배치
     # ==========================================================
-    # [문제] 카드
+    # [문제] 카드 (화이트 배경 + 슬레이트 블루 왼쪽 강조선 #2563EB)
+    safe_deck = html.escape(str(card.get("deck_name", "")))
+    safe_question = html.escape(str(card.get("question", ""))).replace("\n", "<br>")
     st.markdown(
         f"""
-        <div class="card-box">
-            <div class="deck-badge">{card['deck_name']} · 기록 {history_idx + 1}/{len(history)} · 정답 {card.get('correct_count', 0)} / 오답 {card.get('wrong_count', 0)}</div>
-            <div><strong>[문제]</strong><br>{card['question'].replace(chr(10), '<br>')}</div>
+        <div class="study-card card-question">
+            <div class="card-meta-row">
+                <span class="deck-badge">{safe_deck}</span>
+                <span class="card-stats">기록 {history_idx + 1}/{len(history)} · 정답 {card.get('correct_count', 0)} / 오답 {card.get('wrong_count', 0)}</span>
+            </div>
+            <div class="card-section-tag tag-question">QUESTION</div>
+            <div class="question-body">{safe_question}</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -2163,12 +2364,14 @@ def main():
             control_id=f"question-{card['id']}",
         )
 
-    # [정답] 카드 (문제 바로 아래에 이어서 배치)
+    # [정답] 카드 (부드러운 에메랄드 톤 #F0FDF4 + 왼쪽 강조선 #16A34A)
     if st.session_state["show_answer"]:
+        safe_answer = html.escape(str(card.get("answer", ""))).replace("\n", "<br>")
         st.markdown(
             f"""
-            <div class="card-box answer-box">
-                <div><strong>[정답]</strong><br>{card['answer'].replace(chr(10), '<br>')}</div>
+            <div class="study-card card-answer">
+                <div class="card-section-tag tag-answer">✅ 정답</div>
+                <div class="answer-body">{safe_answer}</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -2180,7 +2383,7 @@ def main():
                 control_id=f"answer-{card['id']}",
             )
 
-    # [3단계 힌트] 카드 (문제·정답 바로 아래에 먼저 표시, 열려 있는 단계만 출력)
+    # [3단계 힌트] 카드 (차분한 앰버 톤 #FFFBEB + 왼쪽 강조선 #D97706)
     if hints_data and "error" in hints_data:
         st.error(hints_data["error"])
     elif hints_data and st.session_state["hint_level"] >= 1:
@@ -2194,7 +2397,16 @@ def main():
         for lvl in range(1, st.session_state["hint_level"] + 1):
             hint_val = str(hints_data.get(f"hint{lvl}", "")).strip()
             if hint_val:
-                st.info(f"**힌트 {lvl}단계:** {hint_val}")
+                safe_hint = html.escape(hint_val).replace("\n", "<br>")
+                st.markdown(
+                    f"""
+                    <div class="study-card card-hint">
+                        <div class="card-section-tag tag-hint">💡 힌트 {lvl}단계</div>
+                        <div class="hint-body">{safe_hint}</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
                 if show_individual_tts:
                     render_tts_button(
                         label=f"🔊 {lvl}단계 듣기",
@@ -2202,7 +2414,7 @@ def main():
                         control_id=f"hint-{card['id']}-{lvl}",
                     )
 
-    # [암기 비법] 카드 (3단계 힌트 바로 아래에 이어서 배치)
+    # [암기 비법] 카드 (은은한 바이올렛 톤 #F5F3FF + 왼쪽 강조선 #7C3AED, 순수 마크다운 유지)
     if st.session_state["show_mnemonic"] and mnemonic_data:
         if "error" in mnemonic_data:
             st.error(mnemonic_data["error"])
@@ -2220,7 +2432,7 @@ def main():
 
             points_md = "\n".join(f"- {p}" for p in clean_points) if clean_points else "- 없음"
 
-            with st.container(border=True):
+            with st.container(key="mnemonic_card", border=True):
                 st.markdown("#### 🧠 암기 비법")
                 if st.session_state.get("mnemonic_source") == "saved":
                     st.caption("💾 저장된 암기 비법을 불러왔습니다. (API 재호출 없음)")
@@ -2605,13 +2817,57 @@ def main():
                     st.session_state["show_mnemonic"] = True
                 st.rerun()
 
-        # 정답 확인 버튼 (전체 너비 강조)
+        # 정답 확인 버튼 (핵심 액션 — 전체 너비 슬레이트 블루 강조)
         if st.button(
             "🙈 정답 숨기기" if st.session_state["show_answer"] else "📖 정답 확인",
+            key="btn_toggle_answer",
             use_container_width=True,
         ):
             st.session_state["show_answer"] = not st.session_state["show_answer"]
             st.rerun()
+
+        # 채점 2열 가로 그룹 (핵심 액션): [✅ 맞았어요] [❌ 틀렸어요]
+        col_ok, col_no = st.columns(2)
+        with col_ok:
+            if st.button("✅ 맞았어요", key="btn_mark_correct", use_container_width=True):
+                used_hints = st.session_state["hint_level"]
+                base_pts = {0: 10, 1: 8, 2: 6, 3: 4}.get(used_hints, 4)
+                new_combo = st.session_state["combo"] + 1
+                bonus = 5 if (new_combo > 0 and new_combo % 3 == 0) else 0
+                st.session_state["score"] += base_pts + bonus
+                st.session_state["combo"] = new_combo
+                st.session_state["solved_count"] += 1
+                st.session_state["correct_session"] += 1
+                update_card_result(supabase, card, True)
+
+                advance_to_next_card(filtered_cards, pick_mode, card["id"], supabase=supabase)
+                st.rerun()
+
+        with col_no:
+            if st.button("❌ 틀렸어요", key="btn_mark_wrong", use_container_width=True):
+                st.session_state["score"] = max(0, st.session_state["score"] - 2)
+                st.session_state["combo"] = 0
+                st.session_state["solved_count"] += 1
+                update_card_result(supabase, card, False)
+
+                advance_to_next_card(filtered_cards, pick_mode, card["id"], supabase=supabase)
+                st.rerun()
+
+        # 이동 2열 가로 그룹: [⬅️ 이전 문제] [➡️ 다음 문제]
+        col_prev, col_next = st.columns(2)
+        with col_prev:
+            if st.button("⬅️ 이전 문제", disabled=(history_idx <= 0), use_container_width=True):
+                stop_deck_autoplay()
+                st.session_state["history_index"] = history_idx - 1
+                reset_card_view_state()
+                save_study_session_to_db(supabase)
+                st.rerun()
+        with col_next:
+            if st.button("➡️ 다음 문제", use_container_width=True):
+                advance_to_next_card(filtered_cards, pick_mode, card["id"], supabase=supabase)
+                st.rerun()
+
+        st.markdown('<div class="btn-group-sep">편집 · 관리</div>', unsafe_allow_html=True)
 
         # 직접 입력 / 수정 2열 가로 그룹
         col_eh, col_em = st.columns(2)
@@ -2632,7 +2888,7 @@ def main():
                 st.session_state["edit_mnemonic_open"] = not st.session_state["edit_mnemonic_open"]
                 st.rerun()
 
-        # 힌트 삭제 / 비법 삭제 2열 가로 그룹 (입력/수정 행 바로 아래)
+        # 힌트 삭제 / 비법 삭제 2열 가로 그룹 (입력/수정 행 바로 아래, 은은한 레드 톤)
         has_deletable_hints = bool(saved_hints) or bool(
             hints_data and "error" not in hints_data and st.session_state["hint_level"] >= 1
         )
@@ -2677,47 +2933,6 @@ def main():
                     st.session_state["db_save_warning"] = del_err
                 st.rerun()
 
-        # 채점 2열 가로 그룹: [✅ 맞았어요] [❌ 틀렸어요]
-        col_ok, col_no = st.columns(2)
-        with col_ok:
-            if st.button("✅ 맞았어요", use_container_width=True):
-                used_hints = st.session_state["hint_level"]
-                base_pts = {0: 10, 1: 8, 2: 6, 3: 4}.get(used_hints, 4)
-                new_combo = st.session_state["combo"] + 1
-                bonus = 5 if (new_combo > 0 and new_combo % 3 == 0) else 0
-                st.session_state["score"] += base_pts + bonus
-                st.session_state["combo"] = new_combo
-                st.session_state["solved_count"] += 1
-                st.session_state["correct_session"] += 1
-                update_card_result(supabase, card, True)
-
-                advance_to_next_card(filtered_cards, pick_mode, card["id"], supabase=supabase)
-                st.rerun()
-
-        with col_no:
-            if st.button("❌ 틀렸어요", use_container_width=True):
-                st.session_state["score"] = max(0, st.session_state["score"] - 2)
-                st.session_state["combo"] = 0
-                st.session_state["solved_count"] += 1
-                update_card_result(supabase, card, False)
-
-                advance_to_next_card(filtered_cards, pick_mode, card["id"], supabase=supabase)
-                st.rerun()
-
-        # 이동 2열 가로 그룹: [⬅️ 이전 문제] [➡️ 다음 문제]
-        col_prev, col_next = st.columns(2)
-        with col_prev:
-            if st.button("⬅️ 이전 문제", disabled=(history_idx <= 0), use_container_width=True):
-                stop_deck_autoplay()
-                st.session_state["history_index"] = history_idx - 1
-                reset_card_view_state()
-                save_study_session_to_db(supabase)
-                st.rerun()
-        with col_next:
-            if st.button("➡️ 다음 문제", use_container_width=True):
-                advance_to_next_card(filtered_cards, pick_mode, card["id"], supabase=supabase)
-                st.rerun()
-
         # 현재 문제 관리 2열 가로 그룹: [✏️ 문제·정답 수정] [🗑️ 문제 삭제]
         col_ec, col_dc = st.columns(2)
         with col_ec:
@@ -2740,6 +2955,59 @@ def main():
                 if st.session_state["delete_card_confirm_open"]:
                     st.session_state["edit_card_open"] = False
                 st.rerun()
+
+    # 새 문제 추가 (접이식 관리 패널)
+    with st.expander("➕ 새 문제 추가", expanded=False):
+        with st.form("add_flashcard_form", clear_on_submit=True):
+            existing_choices = ["(새 덱 이름 직접 입력)"] + deck_options
+            default_idx = 0
+            if st.session_state["active_decks"]:
+                first_active = st.session_state["active_decks"][0]
+                if first_active in deck_options:
+                    default_idx = existing_choices.index(first_active)
+            elif deck_options:
+                default_idx = 1
+
+            chosen_deck = st.selectbox(
+                "기존 덱 선택",
+                options=existing_choices,
+                index=default_idx,
+            )
+            custom_deck = st.text_input(
+                "새 덱 이름 직접 입력 (입력 시 우선 적용)",
+                placeholder="새 덱 이름을 입력하거나 비워 두면 위 선택 덱 사용",
+            )
+            new_question = st.text_area(
+                "문제 (question)",
+                height=90,
+                placeholder="추가할 문제를 입력하세요",
+            )
+            new_answer = st.text_area(
+                "정답 (answer)",
+                height=120,
+                placeholder="추가할 정답을 입력하세요",
+            )
+            submitted_add = st.form_submit_button("💾 문제 추가")
+
+        if submitted_add:
+            target_deck = custom_deck.strip() or (
+                "" if chosen_deck == "(새 덱 이름 직접 입력)" else chosen_deck
+            )
+            q_clean = new_question.strip()
+            a_clean = new_answer.strip()
+            if not target_deck or not q_clean or not a_clean:
+                st.warning("덱 이름, 문제, 정답을 모두 입력해 주세요.")
+            else:
+                _, add_err = insert_flashcard_in_db(supabase, target_deck, q_clean, a_clean)
+                if add_err:
+                    st.error(add_err)
+                else:
+                    save_study_session_to_db(supabase)
+                    st.session_state["card_crud_success"] = (
+                        f"✅ 새 문제를 '{target_deck}' 덱에 추가했습니다."
+                    )
+                    st.session_state["card_crud_error"] = None
+                    st.rerun()
 
     with st.expander("로그아웃 / 세션 초기화"):
         st.caption(
