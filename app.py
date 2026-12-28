@@ -992,6 +992,55 @@ def build_shuffled_queue(
     return queue
 
 
+def collect_solved_card_ids(
+    scoped_ids: set[int],
+    card_history: list | None = None,
+    current_card_id: int | None = None,
+    extra_solved_ids: set[int] | None = None,
+) -> set[int]:
+    """
+    현재 적용 덱(scoped_ids) 내에서 '이미 푼 문제' ID 집합을 확정한다.
+    기준: card_history + 채점/풀이 이력(extra_solved_ids) + 현재 열려 있는 current_card_id.
+    """
+    solved: set[int] = set()
+    for cid in (card_history or []):
+        coerced = _coerce_int_id(cid)
+        if coerced is not None and coerced in scoped_ids:
+            solved.add(coerced)
+    for cid in (extra_solved_ids or set()):
+        coerced = _coerce_int_id(cid)
+        if coerced is not None and coerced in scoped_ids:
+            solved.add(coerced)
+    if current_card_id is not None:
+        coerced_cur = _coerce_int_id(current_card_id)
+        if coerced_cur is not None and coerced_cur in scoped_ids:
+            solved.add(coerced_cur)
+    return solved
+
+
+def build_unplayed_random_queue(
+    cards: list[dict],
+    solved_ids: set[int],
+    avoid_first_id: int | None = None,
+) -> tuple[list[int], bool]:
+    """
+    적용 덱 전체 문항에서 '이미 푼 문제(solved_ids)'를 제외한 '안 푼 문제'만 무작위 셔플한다.
+    안 푼 문제가 0개(선택 덱 전 문항 완료)인 경우에만 전체 덱을 재셔플해 새 라운드를 시작한다.
+    반환값: (셔플된 random_queue, 새 라운드 시작 여부)
+    """
+    all_ids = [c["id"] for c in cards]
+    if not all_ids:
+        return [], False
+
+    unplayed = [cid for cid in all_ids if cid not in solved_ids]
+    if unplayed:
+        random.shuffle(unplayed)
+        return unplayed, False
+
+    # 선택 덱의 모든 문항을 완료한 경우에만 전체 덱을 재셔플하여 새 라운드 시작
+    return build_shuffled_queue(cards, avoid_first_id=avoid_first_id), True
+
+
 def pick_next_card(
     cards: list[dict],
     mode: str,
@@ -1015,31 +1064,51 @@ def pick_next_card(
         top_slice = scored[: max(1, min(15, len(scored)))]
         return random.choice(top_slice)
 
-    # 랜덤 출제: 현재 덱 범위의 모든 문항을 중복 없이 1회씩 출제한 뒤 소진 시 재셔플
+    # 랜덤 출제: 이미 푼 문제는 제외하고 안 푼 문제만 출제, 전 문항 완료 시에만 새 라운드 재셔플
     cards_by_id = {c["id"]: c for c in cards}
     valid_ids = set(cards_by_id.keys())
     current_scope = tuple(sorted(st.session_state.get("active_decks", [])))
     saved_scope = st.session_state.get("random_queue_scope")
 
+    extra_solved = set(st.session_state.get("scored_card_ids", set())) | set(
+        st.session_state.get("all_seen_card_ids", set())
+    )
+    solved_ids = collect_solved_card_ids(
+        valid_ids,
+        card_history=st.session_state.get("card_history"),
+        current_card_id=current_id,
+        extra_solved_ids=extra_solved,
+    )
+
     raw_queue = st.session_state.get("random_queue")
     queue = [cid for cid in raw_queue if cid in valid_ids] if isinstance(raw_queue, list) else []
 
-    if is_initial or saved_scope != current_scope:
-        exclude_ids = {current_id} if (current_id is not None and len(valid_ids) > 1) else None
-        queue = build_shuffled_queue(cards, exclude_ids=exclude_ids, avoid_first_id=current_id)
-        st.session_state["random_queue_round_notice"] = False
-    elif not queue:
-        # 현재 라운드의 전 문항을 모두 출제했으므로 새 순서로 재셔플
-        queue = build_shuffled_queue(cards, avoid_first_id=current_id)
-        st.session_state["random_queue_round_notice"] = True
+    if is_initial or saved_scope != current_scope or not queue:
+        queue, started_new_round = build_unplayed_random_queue(
+            cards,
+            solved_ids=solved_ids,
+            avoid_first_id=current_id,
+        )
+        st.session_state["random_queue_round_notice"] = started_new_round
+        if started_new_round:
+            st.session_state["scored_card_ids"] = (
+                set(st.session_state.get("scored_card_ids", set())) - valid_ids
+            )
+            st.session_state["all_seen_card_ids"] = (
+                set(st.session_state.get("all_seen_card_ids", set())) - valid_ids
+            )
 
     next_id = queue.pop(0)
+    st.session_state.setdefault("all_seen_card_ids", set()).add(next_id)
     st.session_state["random_queue"] = queue
     st.session_state["random_queue_scope"] = current_scope
     return cards_by_id[next_id]
 
 
 def update_card_result(supabase: Client, card: dict, is_correct: bool) -> None:
+    st.session_state.setdefault("scored_card_ids", set()).add(card["id"])
+    st.session_state.setdefault("all_seen_card_ids", set()).add(card["id"])
+
     now_iso = datetime.now(timezone.utc).isoformat()
     new_correct = int(card.get("correct_count", 0)) + (1 if is_correct else 0)
     new_wrong = int(card.get("wrong_count", 0)) + (0 if is_correct else 1)
@@ -1198,6 +1267,10 @@ def delete_flashcard_from_db(supabase: Client, card_id: int) -> str | None:
 
     st.session_state.setdefault("hints_cache", {}).pop(card_id, None)
     st.session_state.setdefault("mnemonic_cache", {}).pop(card_id, None)
+    if isinstance(st.session_state.get("scored_card_ids"), set):
+        st.session_state["scored_card_ids"].discard(card_id)
+    if isinstance(st.session_state.get("all_seen_card_ids"), set):
+        st.session_state["all_seen_card_ids"].discard(card_id)
     if isinstance(st.session_state.get("random_queue"), list):
         st.session_state["random_queue"] = [
             cid for cid in st.session_state["random_queue"] if cid != card_id
@@ -1328,14 +1401,16 @@ def restore_study_session_from_db(
     restored_mode = raw_mode if raw_mode in ("랜덤 출제", "오답/취약 우선") else "랜덤 출제"
 
     all_cards_by_id = {c["id"]: c for c in all_cards}
-    scoped_ids = (
-        set(all_cards_by_id.keys())
+    scoped_cards = (
+        all_cards
         if not restored_active
-        else {c["id"] for c in all_cards if c.get("deck_name") in restored_active}
+        else [c for c in all_cards if c.get("deck_name") in restored_active]
     )
+    scoped_ids = {c["id"] for c in scoped_cards}
 
-    # DB에서 삭제되었거나 현재 활성 덱 범위를 벗어난 ID는 안전하게 걸러냄
+    # DB에서 삭제되었거나 현재 활성 덱 범위를 벗어난 ID는 안전하게 걸러냄 (단, 전체 풀이 이력은 all_seen_card_ids에 보존)
     raw_history = [_coerce_int_id(x) for x in parse_json_list(row.get("card_history"))]
+    all_valid_raw_history = {cid for cid in raw_history if cid is not None and cid in all_cards_by_id}
     restored_history = [cid for cid in raw_history if cid is not None and cid in scoped_ids]
 
     saved_current_id = _coerce_int_id(row.get("current_card_id"))
@@ -1357,19 +1432,78 @@ def restore_study_session_from_db(
     else:
         restored_idx = 0
 
-    raw_queue = [_coerce_int_id(x) for x in parse_json_list(row.get("random_queue"))]
-    restored_queue = [cid for cid in raw_queue if cid is not None and cid in scoped_ids]
+    restored_current_id = (
+        restored_history[restored_idx]
+        if restored_history and 0 <= restored_idx < len(restored_history)
+        else None
+    )
+
+    seen_ids = set(st.session_state.get("all_seen_card_ids", set())) | all_valid_raw_history
+    if saved_current_id is not None and saved_current_id in all_cards_by_id:
+        seen_ids.add(saved_current_id)
+    if restored_current_id is not None:
+        seen_ids.add(restored_current_id)
+    st.session_state["all_seen_card_ids"] = seen_ids
+
+    extra_solved = set(st.session_state.get("scored_card_ids", set())) | seen_ids
+    solved_ids = collect_solved_card_ids(
+        scoped_ids,
+        card_history=restored_history,
+        current_card_id=restored_current_id,
+        extra_solved_ids=extra_solved,
+    )
+
+    raw_saved_queue = [_coerce_int_id(x) for x in parse_json_list(row.get("random_queue"))]
+    valid_saved_queue = [
+        cid for cid in raw_saved_queue
+        if cid is not None and cid in scoped_ids and cid != restored_current_id
+    ]
+    # 중복 제거 유지
+    dedup_saved_queue = list(dict.fromkeys(valid_saved_queue))
+
+    started_new_round = False
+    solved_display_count = len(solved_ids)
+    if restored_mode == "랜덤 출제" and scoped_cards:
+        # 로그인 시 '이미 푼 문제 유지 + 안 푼 문제만 재셔플' 규칙 적용
+        unplayed_from_history = [c["id"] for c in scoped_cards if c["id"] not in solved_ids]
+        if unplayed_from_history:
+            random.shuffle(unplayed_from_history)
+            restored_queue = unplayed_from_history
+            started_new_round = False
+        elif dedup_saved_queue:
+            # 2회차 이상 라운드 진행 중 재로그인: 이전 라운드 기록(card_history)을 보존하면서 현재 라운드 남은 미출제만 재셔플
+            restored_queue = list(dedup_saved_queue)
+            random.shuffle(restored_queue)
+            started_new_round = False
+            solved_display_count = max(0, len(scoped_ids) - len(restored_queue))
+        else:
+            # 선택 덱의 모든 문항을 완료(안 푼 문제 0개)한 경우에만 전체 덱을 새 라운드로 재셔플
+            restored_queue, started_new_round = build_unplayed_random_queue(
+                scoped_cards,
+                solved_ids=solved_ids,
+                avoid_first_id=restored_current_id,
+            )
+            if started_new_round:
+                keep_cur = {restored_current_id} if restored_current_id is not None else set()
+                st.session_state["all_seen_card_ids"] = (seen_ids - scoped_ids) | keep_cur
+                st.session_state["scored_card_ids"] = (
+                    set(st.session_state.get("scored_card_ids", set())) - scoped_ids
+                )
+        if restored_current_id is None and restored_queue:
+            first_id = restored_queue.pop(0)
+            restored_history = [first_id]
+            restored_idx = 0
+            restored_current_id = first_id
+            st.session_state.setdefault("all_seen_card_ids", set()).add(first_id)
+    else:
+        restored_queue = [cid for cid in raw_saved_queue if cid is not None and cid in scoped_ids]
 
     st.session_state["active_decks"] = restored_active
     st.session_state["deck_multiselect"] = restored_selected
     st.session_state["pick_mode"] = restored_mode
     st.session_state["card_history"] = restored_history
     st.session_state["history_index"] = restored_idx
-    st.session_state["current_card_id"] = (
-        restored_history[restored_idx]
-        if restored_history and 0 <= restored_idx < len(restored_history)
-        else None
-    )
+    st.session_state["current_card_id"] = restored_current_id
     st.session_state["random_queue"] = restored_queue
     st.session_state["random_queue_scope"] = tuple(sorted(restored_active))
     st.session_state["random_queue_round_notice"] = False
@@ -1381,7 +1515,22 @@ def restore_study_session_from_db(
         st.session_state["playlist_mode"] = normalize_playlist_mode(st.session_state.get("playlist_mode"))
     reset_card_view_state()
     st.session_state["study_session_restored"] = True
-    st.session_state["session_restored_notice"] = bool(restored_history)
+
+    if restored_mode == "랜덤 출제" and scoped_cards:
+        # 재셔플된 random_queue와 갱신된 updated_at을 public.study_sessions에 즉시 upsert
+        save_study_session_to_db(supabase)
+        if started_new_round:
+            st.session_state["session_restore_banner"] = (
+                f"이전 풀이 {solved_display_count}문항 완료 · 선택 덱 전 문항 완료 → 새 라운드로 재셔플됨"
+            )
+        else:
+            st.session_state["session_restore_banner"] = (
+                f"이전 풀이 {solved_display_count}문항 유지 · 남은 미출제 {len(restored_queue)}문항 재셔플"
+            )
+        st.session_state["session_restored_notice"] = False
+    else:
+        st.session_state["session_restore_banner"] = None
+        st.session_state["session_restored_notice"] = bool(restored_history)
     return True
 
 
@@ -1391,7 +1540,10 @@ def clear_browser_study_session() -> None:
         "authenticated",
         "study_session_restored",
         "session_restored_notice",
+        "session_restore_banner",
         "session_sync_warning",
+        "scored_card_ids",
+        "all_seen_card_ids",
         "score",
         "combo",
         "solved_count",
@@ -2125,6 +2277,11 @@ def sync_card_for_playlist(
             st.session_state["history_index"] = len(history) - 1
 
     st.session_state["current_card_id"] = card["id"]
+    st.session_state.setdefault("all_seen_card_ids", set()).add(card["id"])
+    if isinstance(st.session_state.get("random_queue"), list):
+        st.session_state["random_queue"] = [
+            cid for cid in st.session_state["random_queue"] if cid != card["id"]
+        ]
     st.session_state["playlist_status"] = "waiting"
     st.session_state["playlist_segment"] = "음성 준비 중"
     reset_card_view_state()
@@ -2225,7 +2382,9 @@ def advance_to_next_card(
             st.session_state["history_index"] = len(history) - 1
 
     if history and 0 <= st.session_state["history_index"] < len(history):
-        st.session_state["current_card_id"] = history[st.session_state["history_index"]]
+        cur_id = history[st.session_state["history_index"]]
+        st.session_state["current_card_id"] = cur_id
+        st.session_state.setdefault("all_seen_card_ids", set()).add(cur_id)
 
     reset_card_view_state()
     if supabase is not None:
@@ -3844,7 +4003,10 @@ def main():
     st.session_state.setdefault("session_key", get_study_session_key())
     st.session_state.setdefault("study_session_restored", False)
     st.session_state.setdefault("session_restored_notice", False)
+    st.session_state.setdefault("session_restore_banner", None)
     st.session_state.setdefault("session_sync_warning", None)
+    st.session_state.setdefault("scored_card_ids", set())
+    st.session_state.setdefault("all_seen_card_ids", set())
 
     supabase = init_supabase()
     try:
@@ -3885,7 +4047,10 @@ def main():
         unsafe_allow_html=True,
     )
 
-    if st.session_state.pop("session_restored_notice", False):
+    restore_banner = st.session_state.pop("session_restore_banner", None)
+    if restore_banner:
+        st.info(f"🔄 {restore_banner}")
+    elif st.session_state.pop("session_restored_notice", False):
         st.info("🔄 이전 학습 진행 상태를 이어서 복원했습니다.")
     if st.session_state.get("session_sync_warning"):
         st.warning(st.session_state["session_sync_warning"])
@@ -3971,6 +4136,7 @@ def main():
         save_study_session_to_db(supabase)
     else:
         st.session_state["current_card_id"] = current_id
+        st.session_state.setdefault("all_seen_card_ids", set()).add(current_id)
 
     st.session_state["deck_tts_mode"] = normalize_playlist_mode(st.session_state.get("deck_tts_mode"))
     st.session_state["playlist_mode"] = normalize_playlist_mode(st.session_state.get("playlist_mode"))
@@ -4015,22 +4181,108 @@ def main():
 
         if st.button("✓ 선택한 덱 적용", key="apply_deck_filter", use_container_width=True):
             stop_playlist_autoplay()
+            prev_history = list(st.session_state.get("card_history", []))
+            prev_idx = int(st.session_state.get("history_index", 0) or 0)
+            prev_current_id = st.session_state.get("current_card_id")
+
+            # 기존 풀이 이력은 덱 변경 후에도 유지할 수 있도록 all_seen_card_ids에 보존
+            seen_ids = set(st.session_state.get("all_seen_card_ids", set()))
+            for cid in prev_history:
+                coerced = _coerce_int_id(cid)
+                if coerced is not None:
+                    seen_ids.add(coerced)
+            if prev_current_id is not None:
+                coerced_cur = _coerce_int_id(prev_current_id)
+                if coerced_cur is not None:
+                    seen_ids.add(coerced_cur)
+            st.session_state["all_seen_card_ids"] = seen_ids
+
             st.session_state["active_decks"] = list(draft_decks)
             st.session_state["pick_mode"] = draft_pick_mode
-            reset_random_queue()
             applied_cards = (
                 all_cards
                 if not st.session_state["active_decks"]
                 else [c for c in all_cards if c.get("deck_name") in st.session_state["active_decks"]]
             )
-            first_card = (
-                pick_next_card(applied_cards, draft_pick_mode, None, is_initial=True)
-                if applied_cards
-                else None
-            )
-            st.session_state["card_history"] = [first_card["id"]] if first_card else []
-            st.session_state["history_index"] = 0
-            st.session_state["current_card_id"] = first_card["id"] if first_card else None
+            applied_ids = {c["id"] for c in applied_cards}
+            preserved_history = [cid for cid in prev_history if cid in applied_ids]
+            in_scope_current = prev_current_id if prev_current_id in applied_ids else None
+
+            if draft_pick_mode == "랜덤 출제" and applied_cards:
+                extra_solved = set(st.session_state.get("scored_card_ids", set())) | seen_ids
+                solved_in_scope = collect_solved_card_ids(
+                    applied_ids,
+                    card_history=preserved_history,
+                    current_card_id=in_scope_current,
+                    extra_solved_ids=extra_solved,
+                )
+                new_queue, started_new_round = build_unplayed_random_queue(
+                    applied_cards,
+                    solved_ids=solved_in_scope,
+                    avoid_first_id=in_scope_current,
+                )
+                if started_new_round:
+                    keep_cur = {in_scope_current} if in_scope_current is not None else set()
+                    st.session_state["all_seen_card_ids"] = (seen_ids - applied_ids) | keep_cur
+                    st.session_state["scored_card_ids"] = (
+                        set(st.session_state.get("scored_card_ids", set())) - applied_ids
+                    )
+                    st.session_state["random_queue_round_notice"] = True
+                else:
+                    st.session_state["random_queue_round_notice"] = False
+
+                if in_scope_current is not None:
+                    if in_scope_current in preserved_history:
+                        matches = [i for i, cid in enumerate(preserved_history) if cid == in_scope_current]
+                        new_idx = min(matches, key=lambda i: abs(i - prev_idx))
+                    else:
+                        preserved_history.append(in_scope_current)
+                        new_idx = len(preserved_history) - 1
+                    st.session_state["card_history"] = preserved_history
+                    st.session_state["history_index"] = new_idx
+                    st.session_state["current_card_id"] = in_scope_current
+                    st.session_state.setdefault("all_seen_card_ids", set()).add(in_scope_current)
+                else:
+                    first_id = new_queue.pop(0)
+                    preserved_history.append(first_id)
+                    st.session_state["card_history"] = preserved_history
+                    st.session_state["history_index"] = len(preserved_history) - 1
+                    st.session_state["current_card_id"] = first_id
+                    st.session_state.setdefault("all_seen_card_ids", set()).add(first_id)
+
+                st.session_state["random_queue"] = new_queue
+                st.session_state["random_queue_scope"] = tuple(sorted(st.session_state["active_decks"]))
+                if not started_new_round and solved_in_scope:
+                    st.session_state["session_restore_banner"] = (
+                        f"이전 풀이 {len(solved_in_scope)}문항 유지 · 남은 미출제 {len(new_queue)}문항 재셔플"
+                    )
+                else:
+                    st.session_state["session_restore_banner"] = None
+            else:
+                reset_random_queue()
+                if not applied_cards:
+                    st.session_state["card_history"] = []
+                    st.session_state["history_index"] = 0
+                    st.session_state["current_card_id"] = None
+                elif in_scope_current is not None:
+                    if in_scope_current in preserved_history:
+                        matches = [i for i, cid in enumerate(preserved_history) if cid == in_scope_current]
+                        new_idx = min(matches, key=lambda i: abs(i - prev_idx))
+                    else:
+                        preserved_history.append(in_scope_current)
+                        new_idx = len(preserved_history) - 1
+                    st.session_state["card_history"] = preserved_history
+                    st.session_state["history_index"] = new_idx
+                    st.session_state["current_card_id"] = in_scope_current
+                else:
+                    first_card = pick_next_card(applied_cards, draft_pick_mode, None, is_initial=True)
+                    if first_card:
+                        preserved_history.append(first_card["id"])
+                        st.session_state.setdefault("all_seen_card_ids", set()).add(first_card["id"])
+                    st.session_state["card_history"] = preserved_history
+                    st.session_state["history_index"] = max(0, len(preserved_history) - 1)
+                    st.session_state["current_card_id"] = first_card["id"] if first_card else None
+
             reset_card_view_state()
             save_study_session_to_db(supabase)
             st.rerun()
@@ -4217,7 +4469,7 @@ def main():
             st.session_state["playlist_segment"] = "대기 중"
 
     if st.session_state.pop("random_queue_round_notice", False):
-        st.info("🔄 선택한 덱의 모든 문제를 다 풀어 새 순서로 다시 출제합니다")
+        st.info("🔄 선택 덱 전 문항 완료 → 새 라운드로 재셔플됨")
 
     card = cards_by_id[history[history_idx]]
     st.session_state["current_card_id"] = card["id"]
