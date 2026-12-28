@@ -1910,49 +1910,67 @@ def build_combo_tts_segments(
     mode: str,
     mnemonic_data: dict | None = None,
     hints_data: dict | None = None,
-    include_question: bool = False,
+    include_question: bool = True,
     question_prefix: str = "문제.",
     status_prefix: str = "▶ 재생 중",
     final_pause_ms: int = 0,
 ) -> list[dict]:
-    """선택한 듣기 모드(정답+힌트 / 정답만 / 암기비법만 / 정답+암기비법)별 통합 TTS 세그먼트 생성."""
+    """선택한 듣기 모드(정답+힌트 / 정답만 / 암기비법만 / 정답+암기비법)별 통합 TTS 세그먼트 생성(항상 문제 먼저)."""
     mode = normalize_playlist_mode(mode)
     segments: list[dict] = []
 
     if mode == PLAYLIST_MODE_ANSWER_ONLY:
-        segments.extend(
-            build_section_tts_segments(
-                card.get("answer", ""),
-                prefix_label="정답.",
-                status=f"{status_prefix} · 정답 읽는 중",
-                segment="정답 읽는 중",
-                end_pause_ms=final_pause_ms,
-            )
+        ans_segs = build_section_tts_segments(
+            card.get("answer", ""),
+            prefix_label="정답.",
+            status=f"{status_prefix} · 정답 읽는 중",
+            segment="정답 읽는 중",
+            end_pause_ms=final_pause_ms,
         )
+        if include_question:
+            q_end_pause = TTS_SECTION_PAUSE_MS if ans_segs else final_pause_ms
+            segments.extend(
+                build_section_tts_segments(
+                    card.get("question", ""),
+                    prefix_label=question_prefix,
+                    status=f"{status_prefix} · 문제 읽는 중",
+                    segment="문제 읽는 중",
+                    end_pause_ms=q_end_pause,
+                )
+            )
+        segments.extend(ans_segs)
         return segments
 
     if mode == PLAYLIST_MODE_MNEMONIC_ONLY:
-        if mnemonic_data and "error" not in mnemonic_data:
+        m_segs = (
+            build_mnemonic_tts_segments(
+                mnemonic_data,
+                status=f"{status_prefix} · 암기비법 읽는 중",
+                segment="암기비법 읽는 중",
+                end_pause_ms=final_pause_ms,
+            )
+            if (mnemonic_data and "error" not in mnemonic_data)
+            else []
+        )
+        if include_question:
+            q_end_pause = TTS_SECTION_PAUSE_MS if m_segs else final_pause_ms
+            q_status = (
+                f"{status_prefix} · 문제 읽는 중"
+                if m_segs
+                else f"{status_prefix} · 문제 읽는 중 (저장된 암기비법 없음)"
+            )
+            q_segment = "문제 읽는 중" if m_segs else "문제 읽는 중 (저장된 암기비법 없음)"
             segments.extend(
-                build_mnemonic_tts_segments(
-                    mnemonic_data,
-                    status=f"{status_prefix} · 암기비법 읽는 중",
-                    segment="암기비법 읽는 중",
-                    end_pause_ms=final_pause_ms,
+                build_section_tts_segments(
+                    card.get("question", ""),
+                    prefix_label=question_prefix,
+                    status=q_status,
+                    segment=q_segment,
+                    end_pause_ms=q_end_pause,
                 )
             )
+        segments.extend(m_segs)
         return segments
-
-    if include_question:
-        segments.extend(
-            build_section_tts_segments(
-                card.get("question", ""),
-                prefix_label=question_prefix,
-                status=f"{status_prefix} · 문제 읽는 중",
-                segment="문제 읽는 중",
-                end_pause_ms=TTS_SECTION_PAUSE_MS,
-            )
-        )
 
     if mode == PLAYLIST_MODE_ANSWER_MNEMONIC:
         m_segs = (
@@ -1969,44 +1987,65 @@ def build_combo_tts_segments(
         ans_status = (
             f"{status_prefix} · 정답 읽는 중"
             if m_segs
-            else f"{status_prefix} · 정답 읽는 중 (비법 미저장)"
+            else f"{status_prefix} · 정답 읽는 중 (저장된 암기비법 없음)"
         )
-        segments.extend(
-            build_section_tts_segments(
-                card.get("answer", ""),
-                prefix_label="정답.",
-                status=ans_status,
-                segment="정답 읽는 중",
-                end_pause_ms=ans_end_pause,
+        ans_segment = "정답 읽는 중" if m_segs else "정답 읽는 중 (저장된 암기비법 없음)"
+        ans_segs = build_section_tts_segments(
+            card.get("answer", ""),
+            prefix_label="정답.",
+            status=ans_status,
+            segment=ans_segment,
+            end_pause_ms=ans_end_pause,
+        )
+        if include_question:
+            q_end_pause = TTS_SECTION_PAUSE_MS if (ans_segs or m_segs) else final_pause_ms
+            segments.extend(
+                build_section_tts_segments(
+                    card.get("question", ""),
+                    prefix_label=question_prefix,
+                    status=f"{status_prefix} · 문제 읽는 중",
+                    segment="문제 읽는 중",
+                    end_pause_ms=q_end_pause,
+                )
             )
-        )
+        segments.extend(ans_segs)
         segments.extend(m_segs)
+        return segments
+
+    # PLAYLIST_MODE_ANSWER_HINTS: 문제 -> 정답 -> 저장된 3단계 힌트(hints_json) 순차 재생
+    hint_segs = build_hints_tts_segments(
+        hints_data,
+        status=f"{status_prefix} · 힌트 읽는 중",
+        segment="힌트 읽는 중",
+        end_pause_ms=final_pause_ms,
+    )
+    ans_end_pause = TTS_SECTION_PAUSE_MS if hint_segs else final_pause_ms
+    if hint_segs:
+        ans_status = f"{status_prefix} · 정답 읽는 중"
+        ans_segment = "정답 읽는 중"
     else:
-        # PLAYLIST_MODE_ANSWER_HINTS: 정답(answer) 먼저 -> 저장된 3단계 힌트(hints_json) 순차 재생
-        hint_segs = build_hints_tts_segments(
-            hints_data,
-            status=f"{status_prefix} · 힌트 읽는 중",
-            segment="힌트 읽는 중",
-            end_pause_ms=final_pause_ms,
-        )
-        ans_end_pause = TTS_SECTION_PAUSE_MS if hint_segs else final_pause_ms
-        if hint_segs:
-            ans_status = f"{status_prefix} · 정답 읽는 중"
-            ans_segment = "정답 읽는 중"
-        else:
-            ans_status = f"{status_prefix} · 정답 읽는 중 (저장된 힌트 없음)"
-            ans_segment = "정답 읽는 중 (저장된 힌트 없음)"
+        ans_status = f"{status_prefix} · 정답 읽는 중 (저장된 힌트 없음)"
+        ans_segment = "정답 읽는 중 (저장된 힌트 없음)"
+    ans_segs = build_section_tts_segments(
+        card.get("answer", ""),
+        prefix_label="정답.",
+        status=ans_status,
+        segment=ans_segment,
+        end_pause_ms=ans_end_pause,
+    )
+    if include_question:
+        q_end_pause = TTS_SECTION_PAUSE_MS if (ans_segs or hint_segs) else final_pause_ms
         segments.extend(
             build_section_tts_segments(
-                card.get("answer", ""),
-                prefix_label="정답.",
-                status=ans_status,
-                segment=ans_segment,
-                end_pause_ms=ans_end_pause,
+                card.get("question", ""),
+                prefix_label=question_prefix,
+                status=f"{status_prefix} · 문제 읽는 중",
+                segment="문제 읽는 중",
+                end_pause_ms=q_end_pause,
             )
         )
-        segments.extend(hint_segs)
-
+    segments.extend(ans_segs)
+    segments.extend(hint_segs)
     return segments
 
 
@@ -2130,7 +2169,7 @@ def sync_card_for_playlist(
         mode=mode,
         mnemonic_data=saved_m if mode in (PLAYLIST_MODE_MNEMONIC_ONLY, PLAYLIST_MODE_ANSWER_MNEMONIC) else None,
         hints_data=saved_h if mode == PLAYLIST_MODE_ANSWER_HINTS else None,
-        include_question=False,
+        include_question=True,
         question_prefix=f"{pos}번 문제.",
         status_prefix=f"⟳ {pos}/{total}문항",
         final_pause_ms=final_pause,
@@ -2221,7 +2260,7 @@ def build_deck_playlist(
             mode=mode,
             mnemonic_data=saved_m if mode in (PLAYLIST_MODE_MNEMONIC_ONLY, PLAYLIST_MODE_ANSWER_MNEMONIC) else None,
             hints_data=saved_h if mode == PLAYLIST_MODE_ANSWER_HINTS else None,
-            include_question=False,
+            include_question=True,
             question_prefix=f"{idx}번 문제.",
             status_prefix=f"⟳ 재생 중 ({idx}/{total})",
             final_pause_ms=TTS_DECK_CARD_PAUSE_MS if idx < total else 0,
@@ -4020,29 +4059,29 @@ def main():
         playable_count = len(playable_cards)
         if deck_tts_mode == PLAYLIST_MODE_ANSWER_ONLY:
             st.caption(
-                f"현재 문제부터 {playable_count}문항 재생 (정답만 읽기 · 종료 후 {advance_sec_ui}초 카운트다운 이동)"
+                f"현재 문제부터 {playable_count}문항 재생 (문제 → 정답 · 종료 후 {advance_sec_ui}초 카운트다운 이동)"
             )
         elif deck_tts_mode == PLAYLIST_MODE_MNEMONIC_ONLY:
             if only_with_mnemonic:
                 st.caption(
-                    f"현재 문제부터 {playable_count}문항 재생 (암기비법만 · 저장 문항만 · {advance_sec_ui}초 이동)"
+                    f"현재 문제부터 {playable_count}문항 재생 (문제 → 암기비법 · 저장 문항만 · {advance_sec_ui}초 이동)"
                 )
             else:
                 st.caption(
-                    f"현재 문제부터 {playable_count}문항 재생 (암기비법만 · 저장 {mnemonic_saved_count}/{len(filtered_cards)} · 미저장 시 안내 후 자동 스킵)"
+                    f"현재 문제부터 {playable_count}문항 재생 (문제 → 암기비법 · 저장 {mnemonic_saved_count}/{len(filtered_cards)} · 미저장 시 안내 후 이동)"
                 )
         elif deck_tts_mode == PLAYLIST_MODE_ANSWER_MNEMONIC:
             if only_with_mnemonic:
                 st.caption(
-                    f"현재 문제부터 {playable_count}문항 재생 (정답 → 암기비법 · 저장 문항만 · {advance_sec_ui}초 이동)"
+                    f"현재 문제부터 {playable_count}문항 재생 (문제 → 정답 → 암기비법 · 저장 문항만 · {advance_sec_ui}초 이동)"
                 )
             else:
                 st.caption(
-                    f"현재 문제부터 {playable_count}문항 재생 (정답 → 암기비법 · 비법 저장 {mnemonic_saved_count}/{len(filtered_cards)} · {advance_sec_ui}초 이동)"
+                    f"현재 문제부터 {playable_count}문항 재생 (문제 → 정답 → 암기비법 · 비법 저장 {mnemonic_saved_count}/{len(filtered_cards)} · {advance_sec_ui}초 이동)"
                 )
         else:
             st.caption(
-                f"기본 선택: 정답 + 힌트 · 재생 버튼을 누르면 시작됩니다 ({playable_count}문항 · 정답 → 저장된 힌트 1~3단계 · {advance_sec_ui}초 후 자동 이동)"
+                f"기본 선택: 정답 + 힌트 · 재생 버튼을 누르면 시작됩니다 ({playable_count}문항 · 문제 → 정답 → 저장된 힌트 1~3단계 · {advance_sec_ui}초 후 자동 이동)"
             )
 
         # 덱 전체 듣기 실시간 상태 배너 (진행 중 / 정지됨 / 대기 중 한눈에 표시)
@@ -4548,8 +4587,47 @@ def main():
     # 2) 조작 버튼 그룹 모음 (카드 묶음 아래쪽에 균형 배치)
     # ==========================================================
     with st.container(key="quiz_action_buttons"):
-        # 현재 문제 조합 듣기 + 화면 연동: [▶ 정답+암기비법] [▶ 정답+힌트]
-        col_qm, col_qa = st.columns(2)
+        # 현재 문제 조합 듣기 + 화면 연동: [▶ 정답+힌트] (좌) | [▶ 정답+암기비법] (우)
+        col_qa, col_qm = st.columns(2)
+        with col_qa:
+            if st.button("▶ 정답+힌트", key=f"btn_qa_tts_{card['id']}", use_container_width=True):
+                if st.session_state.get("playlist_active"):
+                    st.session_state["playlist_active"] = False
+                    st.session_state["playlist_status"] = "stopped"
+                    st.session_state["playlist_segment"] = "정지됨"
+                st.session_state["show_answer"] = True
+                current_h = (
+                    st.session_state.get("hints_data")
+                    if (
+                        st.session_state.get("hints_data")
+                        and "error" not in st.session_state.get("hints_data", {})
+                    )
+                    else saved_hints
+                )
+                if current_h and "error" not in current_h:
+                    max_filled = max(
+                        (lvl for lvl in (1, 2, 3) if str(current_h.get(f"hint{lvl}", "")).strip()),
+                        default=0,
+                    )
+                    if max_filled > 0:
+                        st.session_state["hints_data"] = current_h
+                        if not st.session_state.get("hints_source"):
+                            st.session_state["hints_source"] = "saved"
+                        st.session_state["hint_level"] = max(
+                            st.session_state["hint_level"], max_filled
+                        )
+                qa_segments = build_combo_tts_segments(
+                    card=card,
+                    mode=PLAYLIST_MODE_ANSWER_HINTS,
+                    hints_data=current_h if (current_h and "error" not in current_h) else None,
+                    include_question=True,
+                    question_prefix="문제.",
+                    status_prefix="▶ 정답+힌트",
+                    final_pause_ms=0,
+                )
+                if qa_segments:
+                    queue_auto_speak(qa_segments)
+                st.rerun()
         with col_qm:
             if st.button("▶ 정답+암기비법", key=f"btn_qm_tts_{card['id']}", use_container_width=True):
                 if st.session_state.get("playlist_active"):
@@ -4595,44 +4673,6 @@ def main():
                 )
                 if qm_segments:
                     queue_auto_speak(qm_segments)
-                st.rerun()
-        with col_qa:
-            if st.button("▶ 정답+힌트", key=f"btn_qa_tts_{card['id']}", use_container_width=True):
-                if st.session_state.get("playlist_active"):
-                    st.session_state["playlist_active"] = False
-                    st.session_state["playlist_status"] = "stopped"
-                    st.session_state["playlist_segment"] = "정지됨"
-                st.session_state["show_answer"] = True
-                current_h = (
-                    st.session_state.get("hints_data")
-                    if (
-                        st.session_state.get("hints_data")
-                        and "error" not in st.session_state.get("hints_data", {})
-                    )
-                    else saved_hints
-                )
-                if current_h and "error" not in current_h:
-                    max_filled = max(
-                        (lvl for lvl in (1, 2, 3) if str(current_h.get(f"hint{lvl}", "")).strip()),
-                        default=0,
-                    )
-                    if max_filled > 0:
-                        st.session_state["hints_data"] = current_h
-                        if not st.session_state.get("hints_source"):
-                            st.session_state["hints_source"] = "saved"
-                        st.session_state["hint_level"] = max(
-                            st.session_state["hint_level"], max_filled
-                        )
-                qa_segments = build_combo_tts_segments(
-                    card=card,
-                    mode=PLAYLIST_MODE_ANSWER_HINTS,
-                    hints_data=current_h if (current_h and "error" not in current_h) else None,
-                    include_question=False,
-                    status_prefix="▶ 정답+힌트",
-                    final_pause_ms=0,
-                )
-                if qa_segments:
-                    queue_auto_speak(qa_segments)
                 st.rerun()
 
         # 학습 도우미 2열 가로 그룹: [힌트 (x/3)] [암기 비법]
