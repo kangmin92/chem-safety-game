@@ -1744,30 +1744,106 @@ TTS_SECTION_PAUSE_MS = 700
 TTS_DECK_CARD_PAUSE_MS = 1600
 TTS_DEFAULT_RATE = 1.0
 
+TTS_ALPHABET_KO: dict[str, str] = {
+    "A": "에이",
+    "B": "비",
+    "C": "씨",
+    "D": "디",
+    "E": "이",
+    "F": "에프",
+    "G": "지",
+    "H": "에이치",
+    "I": "아이",
+    "J": "제이",
+    "K": "케이",
+    "L": "엘",
+    "M": "엠",
+    "N": "엔",
+    "O": "오",
+    "P": "피",
+    "Q": "큐",
+    "R": "알",
+    "S": "에스",
+    "T": "티",
+    "U": "유",
+    "V": "브이",
+    "W": "더블유",
+    "X": "엑스",
+    "Y": "와이",
+    "Z": "제트",
+}
+
+
+def spell_acronym_ko(token: str) -> str:
+    """영문 약어를 공백으로 분리된 알파벳 한국어 발음으로 변환."""
+    return " ".join(TTS_ALPHABET_KO[ch] for ch in token.upper() if ch in TTS_ALPHABET_KO)
+
+
+# 명시적 화공안전·법령 영문 약어 알파벳 매핑 (기존 단어형 해즈업/로파/스텔/코샤를 알파벳 발음으로 덮어씀)
+TTS_KNOWN_ACRONYMS: tuple[str, ...] = (
+    "PSM", "HAZOP", "LOPA", "FTA", "ETA", "MSDS", "SDS",
+    "KOSHA", "OSHA", "TLV", "TWA", "STEL", "IDLH",
+    "LEL", "UEL", "LFL", "UFL", "BLEVE", "VCE", "PFD",
+    "SIL", "MOC", "PSSR", "RAGAGEP", "PPE", "SCBA", "CPR", "AED", "OX",
+)
+TTS_ACRONYM_MAP: dict[str, str] = {
+    acr: spell_acronym_ko(acr) for acr in TTS_KNOWN_ACRONYMS
+}
+TTS_KNOWN_ACRONYM_RE = re.compile(
+    r"(?<![A-Za-z0-9_])("
+    + "|".join(sorted(TTS_ACRONYM_MAP.keys(), key=len, reverse=True))
+    + r")(?![A-Za-z0-9_])"
+)
+# 매핑 테이블에 없는 2~6자 대문자 영문 약어 폴백 (단어 경계 기준)
+TTS_GENERIC_ACRONYM_RE = re.compile(r"(?<![A-Za-z0-9_])([A-Z]{2,6})(?![A-Za-z0-9_])")
+
+# 화학식·단위 보호 규칙 (약어 알파벳 변환 및 슬래시·괄호 제거보다 먼저 보호)
+TTS_PROTECTED_CHEMICALS: tuple[str, ...] = (
+    "HCHO", "HCN", "KOH", "COS", "CO", "NO", "HF", "HI",
+)
+TTS_PROTECTED_PATTERNS: tuple[re.Pattern, ...] = (
+    # 숫자가 포함된 화학식 (예: CO2, H2SO4, H2S, NH3, CH4, Ca(OH)2, O2, N2, Cl2, H₂SO₄ 등)
+    re.compile(
+        r"(?<![A-Za-z0-9_])"
+        r"(?=[A-Za-z0-9()₀-₉]*[A-Z])"
+        r"(?=[A-Za-z0-9()₀-₉]*[0-9₀-₉])"
+        r"(?:[A-Z][a-z]?[0-9₀-₉]*|\((?:[A-Z][a-z]?[0-9₀-₉]*)+\)[0-9₀-₉]*)+"
+        r"(?![A-Za-z0-9_])"
+    ),
+    # 숫자 없는 대문자 전용 화학식 (예: CO, NO, HF, HCN, KOH, HCHO, COS)
+    re.compile(
+        r"(?<![A-Za-z0-9_])(?:" + "|".join(TTS_PROTECTED_CHEMICALS) + r")(?![A-Za-z0-9_])"
+    ),
+    # 복합 단위 (예: m/s, km/h, kg/cm2, kgf/cm2, kg/m3, g/mol, kJ/mol, L/min, m3/h 등)
+    re.compile(
+        r"(?<![A-Za-z_])"
+        r"(?:m|cm|mm|km|kg|kgf|g|mg|ug|μg|µg|L|mL|m3|m³|cm3|cm³|kJ|J|kcal|cal|W|kW|MW|N|mol|Nm3|Nm³)"
+        r"\s*/\s*"
+        r"(?:s|sec|min|h|hr|day|m|m2|m²|m3|m³|cm2|cm²|cm3|cm³|mm2|mm²|L|kg|g|mol)"
+        r"(?![A-Za-z0-9_])"
+    ),
+    # 숫자 뒤에 붙는 대문자 전력 단위 (예: 10 MW, 5 GW)
+    re.compile(r"(?<=\d)\s*(?:MW|GW)(?![A-Za-z0-9_])"),
+)
+
+# 단위·기호 우선 한국어 발음 치환 (약어 변환 전 처리)
 TTS_TERM_REPLACEMENTS: list[tuple[str, str]] = [
-    (r"(?<![A-Za-z])O\s*/\s*X(?![A-Za-z])", "오 엑스"),
+    (r"(?<![A-Za-z])O\s*/\s*X(?![A-Za-z])", " 오 엑스 "),
     (r"(?<![A-Za-z])vs\.?(?![A-Za-z])", " 대 "),
-    (r"mg\s*/\s*m(?:3|³)", " 세제곱미터당 미리그램"),
-    (r"㎎\s*/\s*㎥", " 세제곱미터당 미리그램"),
-    (r"(?:°\s*C|℃)", " 도씨"),
-    (r"(?<![A-Za-z])PSM(?![A-Za-z])", " 피 에스 엠 "),
-    (r"(?<![A-Za-z])HAZOP(?![A-Za-z])", " 해즈업 "),
-    (r"(?<![A-Za-z])LOPA(?![A-Za-z])", " 로파 "),
-    (r"(?<![A-Za-z])FTA(?![A-Za-z])", " 에프 티 에이 "),
-    (r"(?<![A-Za-z])ETA(?![A-Za-z])", " 이 티 에이 "),
-    (r"(?<![A-Za-z])MSDS(?![A-Za-z])", " 엠 에스 디 에스 "),
-    (r"(?<![A-Za-z])KOSHA(?![A-Za-z])", " 코샤 "),
-    (r"(?<![A-Za-z])TLV(?![A-Za-z])", " 티 엘 브이 "),
-    (r"(?<![A-Za-z])TWA(?![A-Za-z])", " 티 더블유 에이 "),
-    (r"(?<![A-Za-z])STEL(?![A-Za-z])", " 스텔 "),
-    (r"(?<![A-Za-z])LEL(?![A-Za-z])", " 엘 이 엘 "),
-    (r"(?<![A-Za-z])UEL(?![A-Za-z])", " 유 이 엘 "),
+    (r"mg\s*/\s*m(?:3|³)", " 세제곱미터당 미리그램 "),
+    (r"㎎\s*/\s*㎥", " 세제곱미터당 미리그램 "),
+    (r"(?:°\s*C|℃)", " 도씨 "),
+    (r"(?:°\s*F|℉)", " 화씨 "),
     (r"(?<![A-Za-z])ppm(?![A-Za-z])", " 피피엠 "),
+    (r"(?<![A-Za-z])ppb(?![A-Za-z])", " 피피비 "),
 ]
+
+# '설정' 계열 어절 발음 보정 ('공정', '안전정검', '정량', '정상' 등 무관한 단어 제외)
+TTS_SEOLJEONG_RE = re.compile(r"(?<![가-힣])설정")
 
 
 def _clean_tts_preserve_breaks(text: str) -> str:
-    """화면 원본은 건드리지 않고 TTS 발음 전용으로 HTML·기호·화공안전 약어를 정제(줄바꿈 유지)."""
+    """화면 원본은 건드리지 않고 TTS 발음 전용으로 HTML·기호·화공안전 약어·발음을 정제(줄바꿈 유지)."""
     if not text:
         return ""
     cleaned = str(text)
@@ -1789,11 +1865,33 @@ def _clean_tts_preserve_breaks(text: str) -> str:
     )
     cleaned = re.sub(r"(?:→|⇒|->)", " 에서 ", cleaned)
 
-    # 4) 화공안전·법령 약어 및 단위 발음 치환
+    # 4) 단위 및 특수 기호 우선 발음 치환 (O/X, vs, mg/m3, °C, ℃, ppm, ppb 등)
     for pattern, repl in TTS_TERM_REPLACEMENTS:
         cleaned = re.sub(pattern, repl, cleaned, flags=re.IGNORECASE)
 
-    # 5) 초성 힌트 자음 연타(예: ㅇㅊ·ㄴㅊ, ㄱㅈㅅ)를 자연스러운 안내어로 정리
+    # 5) 화학식·단위 보호 (CO2, H2SO4, Ca(OH)2, CO, NO, m/s 등 오변환 및 슬래시·괄호 분리 방지)
+    protected_tokens: list[str] = []
+
+    def _protect_match(match: re.Match) -> str:
+        token = match.group(0)
+        idx = len(protected_tokens)
+        protected_tokens.append(token)
+        return f"\x00p{idx}\x00"
+
+    for prot_re in TTS_PROTECTED_PATTERNS:
+        cleaned = prot_re.sub(_protect_match, cleaned)
+
+    # 6) 대문자 영문 약어 알파벳 발음 치환 (명시적 테이블 우선 -> 미등록 2~6자 대문자 폴백)
+    cleaned = TTS_KNOWN_ACRONYM_RE.sub(
+        lambda m: f" {TTS_ACRONYM_MAP[m.group(1)]} ",
+        cleaned,
+    )
+    cleaned = TTS_GENERIC_ACRONYM_RE.sub(
+        lambda m: f" {spell_acronym_ko(m.group(1))} ",
+        cleaned,
+    )
+
+    # 7) 초성 힌트 자음 연타(예: ㅇㅊ·ㄴㅊ, ㄱㅈㅅ)를 자연스러운 안내어로 정리
     cleaned = re.sub(
         r"(?<![가-힣])[ㄱ-ㅎ](?:[\s·•,./-]*[ㄱ-ㅎ])+(?![가-힣])",
         " 초성 힌트 ",
@@ -1802,7 +1900,7 @@ def _clean_tts_preserve_breaks(text: str) -> str:
     cleaned = re.sub(r"초성\s*힌트(?:\s*[,·]?\s*초성\s*힌트)+", "초성 힌트", cleaned)
     cleaned = re.sub(r"초성\s*[:：]?\s*초성\s*힌트", "초성 힌트", cleaned)
 
-    # 6) 원문자·이모지·중첩 괄호·슬래시 자연스럽게 풀기 및 마크다운/장식 기호 제거
+    # 8) 원문자·이모지·중첩 괄호·슬래시 자연스럽게 풀기 및 마크다운/장식 기호 제거
     for c_idx, circled in enumerate("①②③④⑤⑥⑦⑧⑨⑩", start=1):
         cleaned = cleaned.replace(circled, f" {c_idx}. ")
     cleaned = re.sub(r"[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]", " ", cleaned)
@@ -1817,11 +1915,23 @@ def _clean_tts_preserve_breaks(text: str) -> str:
     cleaned = re.sub(r"[#*_~～`>|•·▪▫▶▷◆◇■□○●◎△▲▽▼★☆※☞←↑↓⇔\[\]{}]", " ", cleaned)
     cleaned = re.sub(r"[—–-]+", " ", cleaned)
 
-    # 7) 줄 단위로 공백·중복 쉼표·중복 초성 안내 정리 (줄바꿈과 세미콜론·문장부호는 분할용으로 보존)
+    # 9) 보호해 둔 화학식·단위 원형 복원
+    if protected_tokens:
+        cleaned = re.sub(
+            r"\x00p(\d+)\x00",
+            lambda m: protected_tokens[int(m.group(1))],
+            cleaned,
+        )
+
+    # 10) '설정' 계열 어절 된발음 보정 ('설정', '설정값', '설정법', '초기 설정', '환경 설정' 등)
+    cleaned = TTS_SEOLJEONG_RE.sub("설쩡", cleaned)
+
+    # 11) 줄 단위로 공백·중복 쉼표·중복 초성 안내 정리 (줄바꿈과 세미콜론·문장부호는 분할용으로 보존)
     normalized_lines = []
     for line in cleaned.splitlines():
         line = re.sub(r"[ \t]+", " ", line).strip()
         line = re.sub(r"\s+,", ",", line)
+        line = re.sub(r"\s+([.!?;])", r"\1", line)
         line = re.sub(r",\s*,+", ", ", line)
         line = re.sub(r"초성\s*힌트(?:\s*[,·]?\s*초성\s*힌트)+", "초성 힌트", line)
         line = re.sub(r"^[,.\s]+", "", line)
