@@ -1464,8 +1464,15 @@ def reset_card_view_state() -> None:
 
 
 PLAYLIST_MODE_ANSWER_SOLUTION = "정답 + 해답"
+PLAYLIST_MODE_ANSWER_ONLY = "정답만"
+PLAYLIST_MODE_MNEMONIC_ONLY = "암기비법만"
 PLAYLIST_MODE_ANSWER_MNEMONIC = "정답 + 암기비법"
-PLAYLIST_MODES = [PLAYLIST_MODE_ANSWER_SOLUTION, PLAYLIST_MODE_ANSWER_MNEMONIC]
+PLAYLIST_MODES = [
+    PLAYLIST_MODE_ANSWER_SOLUTION,
+    PLAYLIST_MODE_ANSWER_ONLY,
+    PLAYLIST_MODE_MNEMONIC_ONLY,
+    PLAYLIST_MODE_ANSWER_MNEMONIC,
+]
 TTS_DEFAULT_ADVANCE_SEC = 3
 
 
@@ -1522,11 +1529,17 @@ def get_playable_deck_cards(
         has_m = bool(saved_m and build_mnemonic_tts_text(saved_m))
         if has_m:
             mnemonic_saved_count += 1
-        if mode == PLAYLIST_MODE_ANSWER_MNEMONIC and only_with_mnemonic:
+        if mode in (PLAYLIST_MODE_MNEMONIC_ONLY, PLAYLIST_MODE_ANSWER_MNEMONIC) and only_with_mnemonic:
             if has_m:
                 playable.append(card)
+        elif mode == PLAYLIST_MODE_ANSWER_ONLY:
+            if clean_text_for_tts(card.get("answer", "")) or clean_text_for_tts(card.get("question", "")):
+                playable.append(card)
+        elif mode == PLAYLIST_MODE_MNEMONIC_ONLY:
+            # 비법 미저장 문항도 큐에 포함해 안전하게 안내 후 다음 문항으로 스킵 (체크박스 켜면 저장 문항만)
+            playable.append(card)
         else:
-            if clean_text_for_tts(card.get("question", "")):
+            if clean_text_for_tts(card.get("question", "")) or clean_text_for_tts(card.get("answer", "")):
                 playable.append(card)
     return playable, mnemonic_saved_count
 
@@ -1619,12 +1632,20 @@ def _clean_tts_preserve_breaks(text: str) -> str:
     cleaned = re.sub(r"초성\s*힌트(?:\s*[,·]?\s*초성\s*힌트)+", "초성 힌트", cleaned)
     cleaned = re.sub(r"초성\s*[:：]?\s*초성\s*힌트", "초성 힌트", cleaned)
 
-    # 6) 괄호·슬래시 자연스럽게 풀기 및 마크다운/장식 기호 제거
+    # 6) 원문자·이모지·중첩 괄호·슬래시 자연스럽게 풀기 및 마크다운/장식 기호 제거
+    for c_idx, circled in enumerate("①②③④⑤⑥⑦⑧⑨⑩", start=1):
+        cleaned = cleaned.replace(circled, f" {c_idx}. ")
+    cleaned = re.sub(r"[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]", " ", cleaned)
     cleaned = re.sub(r"\(\s*\)", " ", cleaned)
-    cleaned = re.sub(r"\(([^()]+)\)", r", \1, ", cleaned)
+    for _ in range(3):
+        next_cleaned = re.sub(r"\(([^()]*)\)", r", \1, ", cleaned)
+        if next_cleaned == cleaned:
+            break
+        cleaned = next_cleaned
+    cleaned = cleaned.replace("(", " ").replace(")", " ")
     cleaned = re.sub(r"\s*/\s*", ", ", cleaned)
-    cleaned = re.sub(r"[#*_~～`>|•·▪▫▶▷◆◇■□○●※\[\]{}]", " ", cleaned)
-    cleaned = re.sub(r"-+", " ", cleaned)
+    cleaned = re.sub(r"[#*_~～`>|•·▪▫▶▷◆◇■□○●◎△▲▽▼★☆※☞←↑↓⇔\[\]{}]", " ", cleaned)
+    cleaned = re.sub(r"[—–-]+", " ", cleaned)
 
     # 7) 줄 단위로 공백·중복 쉼표·중복 초성 안내 정리 (줄바꿈과 세미콜론·문장부호는 분할용으로 보존)
     normalized_lines = []
@@ -1649,8 +1670,37 @@ def clean_text_for_tts(text: str) -> str:
     return re.sub(r"\s+", " ", joined).strip()
 
 
-def split_tts_sentences(text: str, max_len: int = 140) -> list[str]:
-    """TTS 정제 후 마침표·느낌표·물음표·줄바꿈·세미콜론 기준으로 자연스럽게 문장 분할."""
+def _split_long_tts_clause(text: str, max_len: int) -> list[str]:
+    """쉼표가 없는 긴 문장도 공백/길이 기준으로 max_len 이내 짧은 청크로 분할."""
+    text = text.strip(" ,")
+    if not text:
+        return []
+    if len(text) <= max_len:
+        return [text]
+    words = text.split()
+    out: list[str] = []
+    buf = ""
+    for w in words:
+        if len(w) > max_len:
+            if buf:
+                out.append(buf)
+                buf = ""
+            for i in range(0, len(w), max_len):
+                piece = w[i : i + max_len].strip()
+                if piece:
+                    out.append(piece)
+        elif buf and len(buf) + 1 + len(w) > max_len:
+            out.append(buf)
+            buf = w
+        else:
+            buf = f"{buf} {w}" if buf else w
+    if buf:
+        out.append(buf)
+    return out
+
+
+def split_tts_sentences(text: str, max_len: int = 120) -> list[str]:
+    """TTS 정제 후 마침표·느낌표·물음표·줄바꿈·세미콜론·쉼표 기준으로 짧은 문장 청크 분할."""
     prepared = _clean_tts_preserve_breaks(text)
     if not prepared:
         return []
@@ -1669,13 +1719,18 @@ def split_tts_sentences(text: str, max_len: int = 140) -> list[str]:
                 if len(sent) <= max_len:
                     sentences.append(sent)
                 else:
-                    # 지나치게 긴 절은 쉼표 기준으로 호흡 분할
+                    # 지나치게 긴 절은 쉼표 기준으로 호흡 분할 후, 여전히 길면 공백 기준 추가 분할
                     buf = ""
                     for clause in re.split(r",\s+", sent):
                         clause = clause.strip()
                         if not clause:
                             continue
-                        if buf and len(buf) + 2 + len(clause) > max_len:
+                        if len(clause) > max_len:
+                            if buf:
+                                sentences.append(buf)
+                                buf = ""
+                            sentences.extend(_split_long_tts_clause(clause, max_len))
+                        elif buf and len(buf) + 2 + len(clause) > max_len:
                             sentences.append(buf)
                             buf = clause
                         else:
@@ -1877,18 +1932,48 @@ def build_combo_tts_segments(
     mnemonic_data: dict | None = None,
     hints_data: dict | None = None,
     include_hints: bool = False,
+    include_question: bool = True,
     question_prefix: str = "문제.",
     status_prefix: str = "▶ 재생 중",
     final_pause_ms: int = 0,
 ) -> list[dict]:
-    """'정답 + 암기비법' 또는 '정답 + 해답'(선택적 힌트 포함) 조합 세그먼트를 생성."""
-    segments = build_section_tts_segments(
-        card.get("question", ""),
-        prefix_label=question_prefix,
-        status=f"{status_prefix} · 문제 읽는 중",
-        segment="문제 읽는 중",
-        end_pause_ms=TTS_SECTION_PAUSE_MS,
-    )
+    """선택한 듣기 모드(정답+해답 / 정답만 / 암기비법만 / 정답+암기비법)별 통합 TTS 세그먼트 생성."""
+    segments: list[dict] = []
+
+    if mode == PLAYLIST_MODE_ANSWER_ONLY:
+        segments.extend(
+            build_section_tts_segments(
+                card.get("answer", ""),
+                prefix_label="정답.",
+                status=f"{status_prefix} · 정답 읽는 중",
+                segment="정답 읽는 중",
+                end_pause_ms=final_pause_ms,
+            )
+        )
+        return segments
+
+    if mode == PLAYLIST_MODE_MNEMONIC_ONLY:
+        if mnemonic_data and "error" not in mnemonic_data:
+            segments.extend(
+                build_mnemonic_tts_segments(
+                    mnemonic_data,
+                    status=f"{status_prefix} · 암기비법 읽는 중",
+                    segment="암기비법 읽는 중",
+                    end_pause_ms=final_pause_ms,
+                )
+            )
+        return segments
+
+    if include_question:
+        segments.extend(
+            build_section_tts_segments(
+                card.get("question", ""),
+                prefix_label=question_prefix,
+                status=f"{status_prefix} · 문제 읽는 중",
+                segment="문제 읽는 중",
+                end_pause_ms=TTS_SECTION_PAUSE_MS,
+            )
+        )
 
     if mode == PLAYLIST_MODE_ANSWER_MNEMONIC:
         m_segs = (
@@ -2035,18 +2120,30 @@ def sync_card_for_playlist(
     st.session_state["playlist_status"] = "waiting"
     st.session_state["playlist_segment"] = "음성 준비 중"
     reset_card_view_state()
-    st.session_state["show_answer"] = True
 
     saved_m = get_saved_study_aid(card, "mnemonic")
     saved_h = get_saved_study_aid(card, "hints")
     include_hints = bool(st.session_state.get("include_hints_in_answer_tts", False))
+    has_saved_mnemonic = bool(saved_m and build_mnemonic_tts_text(saved_m))
 
-    if mode == PLAYLIST_MODE_ANSWER_MNEMONIC:
-        if saved_m and build_mnemonic_tts_text(saved_m):
+    # 선택한 듣기 모드에 맞게 화면 카드 동기화 (정답만 / 암기비법만 / 둘 다 / 정답+해답)
+    if mode == PLAYLIST_MODE_ANSWER_ONLY:
+        st.session_state["show_answer"] = True
+        st.session_state["show_mnemonic"] = False
+    elif mode == PLAYLIST_MODE_MNEMONIC_ONLY:
+        st.session_state["show_answer"] = False
+        if has_saved_mnemonic:
+            st.session_state["mnemonic_data"] = saved_m
+            st.session_state["mnemonic_source"] = "saved"
+            st.session_state["show_mnemonic"] = True
+    elif mode == PLAYLIST_MODE_ANSWER_MNEMONIC:
+        st.session_state["show_answer"] = True
+        if has_saved_mnemonic:
             st.session_state["mnemonic_data"] = saved_m
             st.session_state["mnemonic_source"] = "saved"
             st.session_state["show_mnemonic"] = True
     else:
+        st.session_state["show_answer"] = True
         if include_hints and saved_h:
             max_filled = max(
                 (lvl for lvl in (1, 2, 3) if str(saved_h.get(f"hint{lvl}", "")).strip()),
@@ -2059,16 +2156,27 @@ def sync_card_for_playlist(
 
     advance_sec = get_advance_after_sec()
     final_pause = (advance_sec * 1000) if pos < total else 0
+    include_q_for_mode = mode == PLAYLIST_MODE_ANSWER_SOLUTION
     segments = build_combo_tts_segments(
         card=card,
         mode=mode,
-        mnemonic_data=saved_m if mode == PLAYLIST_MODE_ANSWER_MNEMONIC else None,
+        mnemonic_data=saved_m if mode in (PLAYLIST_MODE_MNEMONIC_ONLY, PLAYLIST_MODE_ANSWER_MNEMONIC) else None,
         hints_data=saved_h if (mode == PLAYLIST_MODE_ANSWER_SOLUTION and include_hints) else None,
         include_hints=include_hints,
+        include_question=include_q_for_mode,
         question_prefix=f"{pos}번 문제.",
         status_prefix=f"⟳ {pos}/{total}문항",
         final_pause_ms=final_pause,
     )
+
+    empty_reason = ""
+    if not segments:
+        if mode == PLAYLIST_MODE_MNEMONIC_ONLY:
+            empty_reason = f"다음 문제 스킵: 저장된 암기비법 없음 (ID: {card['id']})"
+        elif mode == PLAYLIST_MODE_ANSWER_ONLY:
+            empty_reason = f"다음 문제 스킵: 정답 내용 없음 (ID: {card['id']})"
+        else:
+            empty_reason = f"다음 문제 스킵: 문제/해답 내용 없음 (ID: {card['id']})"
 
     on_complete_btn = "⏭ 다음 문항" if pos < total else None
     on_complete_key = "btn_playlist_next" if pos < total else None
@@ -2084,6 +2192,7 @@ def sync_card_for_playlist(
             "card_id": card["id"],
             "deck_name": str(card.get("deck_name", "")),
             "advance_after_sec": advance_sec,
+            "empty_reason": empty_reason,
         },
     )
 
@@ -2143,9 +2252,10 @@ def build_deck_playlist(
         card_segs = build_combo_tts_segments(
             card=card,
             mode=mode,
-            mnemonic_data=saved_m if mode == PLAYLIST_MODE_ANSWER_MNEMONIC else None,
+            mnemonic_data=saved_m if mode in (PLAYLIST_MODE_MNEMONIC_ONLY, PLAYLIST_MODE_ANSWER_MNEMONIC) else None,
             hints_data=saved_h if (mode == PLAYLIST_MODE_ANSWER_SOLUTION and include_hints) else None,
             include_hints=include_hints,
+            include_question=(mode == PLAYLIST_MODE_ANSWER_SOLUTION),
             question_prefix=f"{idx}번 문제.",
             status_prefix=f"⟳ 재생 중 ({idx}/{total})",
             final_pause_ms=TTS_DECK_CARD_PAUSE_MS if idx < total else 0,
@@ -2441,6 +2551,26 @@ def render_tts_bar(
           }}
 
           const TTS_RATE = {tts_rate:.2f};
+          const IS_IPAD = (() => {{
+            try {{
+              const host = getHost();
+              const nav = (host && host.navigator) || navigator;
+              const ua = (nav && nav.userAgent) || "";
+              const platform = (nav && nav.platform) || "";
+              const maxTouch = Number((nav && nav.maxTouchPoints) || 0);
+              const hasTouch =
+                ("ontouchstart" in (host || window)) ||
+                ("ontouchstart" in window) ||
+                maxTouch > 1;
+              return (
+                /iPad/i.test(ua) ||
+                ((/Macintosh/i.test(ua) || /MacIntel/i.test(platform)) && hasTouch && maxTouch > 1)
+              );
+            }} catch (e) {{
+              return false;
+            }}
+          }})();
+          const EFFECTIVE_RATE = IS_IPAD ? Math.max(0.95, Math.min(1.05, TTS_RATE)) : TTS_RATE;
 
           function speakSegments(segments) {{
             const synth = getSynth();
@@ -2454,9 +2584,10 @@ def render_tts_bar(
             const state = getState();
             const host = getHost();
             const queue = [];
+            const maxChunk = IS_IPAD ? 145 : 150;
 
             for (const seg of (segments || [])) {{
-              const chunks = splitIntoChunks(seg.text || "", 150);
+              const chunks = splitIntoChunks(seg.text || "", maxChunk);
               chunks.forEach((chunk, idx) => {{
                 const isLastChunk = idx === chunks.length - 1;
                 queue.push({{
@@ -2469,6 +2600,16 @@ def render_tts_bar(
 
             if (queue.length === 0) return;
 
+            if (IS_IPAD) {{
+              try {{
+                const AudioCtx = (host && (host.AudioContext || host.webkitAudioContext)) || window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) {{
+                  const target = host || window;
+                  if (!target.__chemIPadAudioCtx) target.__chemIPadAudioCtx = new AudioCtx();
+                  if (target.__chemIPadAudioCtx.state === "suspended") target.__chemIPadAudioCtx.resume();
+                }}
+              }} catch (e) {{}}
+            }}
             try {{ synth.cancel(); synth.resume(); }} catch (e) {{}}
             let voice = pickKoreanVoice(synth);
 
@@ -2482,13 +2623,23 @@ def render_tts_bar(
               if (item.status) setStatus(item.status);
 
               const utter = new UtterCtor(item.text);
-              utter.lang = "ko-KR";
-              utter.rate = TTS_RATE;
+              utter.lang = (voice && voice.lang) ? voice.lang : "ko-KR";
+              utter.rate = EFFECTIVE_RATE;
               utter.pitch = 1.0;
               if (!voice) voice = pickKoreanVoice(synth);
               if (voice) utter.voice = voice;
 
               state.utterances.push(utter);
+              if (IS_IPAD) {{
+                try {{
+                  if (!Array.isArray(window.__chemIPadUtterances)) window.__chemIPadUtterances = [];
+                  window.__chemIPadUtterances.push(utter);
+                  if (host) {{
+                    if (!Array.isArray(host.__chemIPadUtterances)) host.__chemIPadUtterances = [];
+                    host.__chemIPadUtterances.push(utter);
+                  }}
+                }} catch (e) {{}}
+              }}
 
               const nextStep = () => {{
                 if (state.generation !== myToken) return;
@@ -2838,8 +2989,79 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
             }} catch (e) {{}}
           }}
 
+          function detectIPadOS() {{
+            try {{
+              const host = getHost();
+              const nav = (host && host.navigator) || navigator;
+              const ua = (nav && nav.userAgent) || "";
+              const platform = (nav && nav.platform) || "";
+              const maxTouch = Number((nav && nav.maxTouchPoints) || 0);
+              const hasTouch =
+                ("ontouchstart" in (host || window)) ||
+                ("ontouchstart" in window) ||
+                maxTouch > 1;
+              return (
+                /iPad/i.test(ua) ||
+                ((/Macintosh/i.test(ua) || /MacIntel/i.test(platform)) && hasTouch && maxTouch > 1)
+              );
+            }} catch (e) {{
+              return false;
+            }}
+          }}
+
+          const IS_IPAD = detectIPadOS();
+          const EFFECTIVE_RATE = IS_IPAD ? Math.max(0.95, Math.min(1.05, TTS_RATE)) : TTS_RATE;
+
+          function retainIPadUtterance(utter) {{
+            if (!IS_IPAD || !utter) return;
+            try {{
+              if (!Array.isArray(window.__chemIPadUtterances)) {{
+                window.__chemIPadUtterances = [];
+              }}
+              window.__chemIPadUtterances.push(utter);
+              if (window.__chemIPadUtterances.length > 40) {{
+                window.__chemIPadUtterances.splice(0, window.__chemIPadUtterances.length - 40);
+              }}
+            }} catch (e) {{}}
+            try {{
+              const host = getHost();
+              if (host) {{
+                if (!Array.isArray(host.__chemIPadUtterances)) {{
+                  host.__chemIPadUtterances = [];
+                }}
+                host.__chemIPadUtterances.push(utter);
+                if (host.__chemIPadUtterances.length > 40) {{
+                  host.__chemIPadUtterances.splice(0, host.__chemIPadUtterances.length - 40);
+                }}
+              }}
+            }} catch (e) {{}}
+          }}
+
+          function unlockIPadAudioContext() {{
+            if (!IS_IPAD) return;
+            try {{
+              const host = getHost();
+              const AudioCtx =
+                (host && (host.AudioContext || host.webkitAudioContext)) ||
+                window.AudioContext ||
+                window.webkitAudioContext;
+              if (!AudioCtx) return;
+              const target = host || window;
+              if (!target.__chemIPadAudioCtx) {{
+                target.__chemIPadAudioCtx = new AudioCtx();
+              }}
+              const ctx = target.__chemIPadAudioCtx;
+              if (ctx && ctx.state === "suspended" && typeof ctx.resume === "function") {{
+                ctx.resume();
+              }}
+            }} catch (e) {{}}
+          }}
+
           function wakeUpSynth(synth, silentUnlock) {{
             if (!synth) return;
+            if (IS_IPAD) {{
+              unlockIPadAudioContext();
+            }}
             try {{ synth.cancel(); }} catch (e) {{}}
             try {{ synth.resume(); }} catch (e) {{}}
             if (silentUnlock) {{
@@ -2848,7 +3070,12 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
                 if (UtterCtor) {{
                   const u = new UtterCtor(" ");
                   u.volume = 0;
-                  u.rate = 10;
+                  u.rate = IS_IPAD ? 1.0 : 10;
+                  u.pitch = 1.0;
+                  if (IS_IPAD) {{
+                    u.lang = "ko-KR";
+                    retainIPadUtterance(u);
+                  }}
                   synth.speak(u);
                 }}
               }} catch (e) {{}}
@@ -2862,6 +3089,13 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
             state.isPlaying = false;
             clearAllTimers(state);
             state.utterances = [];
+            if (IS_IPAD) {{
+              try {{ window.__chemIPadUtterances = []; }} catch (e) {{}}
+              try {{
+                const h = getHost();
+                if (h) h.__chemIPadUtterances = [];
+              }} catch (e) {{}}
+            }}
             try {{
               const host = getHost();
               if (host && host.speechSynthesis) host.speechSynthesis.cancel();
@@ -2887,17 +3121,57 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
             return stripped.length > 0;
           }}
 
+          function splitByWords(text, maxLen) {{
+            const words = (text || "").trim().split(/\\s+/);
+            const out = [];
+            let buf = "";
+            for (const w of words) {{
+              if (!w) continue;
+              if (w.length > maxLen) {{
+                if (buf) {{ out.push(buf); buf = ""; }}
+                for (let i = 0; i < w.length; i += maxLen) {{
+                  const piece = w.slice(i, i + maxLen).trim();
+                  if (isSpeakableText(piece)) out.push(piece);
+                }}
+              }} else if (buf && (buf.length + 1 + w.length) > maxLen) {{
+                out.push(buf);
+                buf = w;
+              }} else {{
+                buf = buf ? (buf + " " + w) : w;
+              }}
+            }}
+            if (buf && isSpeakableText(buf)) out.push(buf);
+            return out;
+          }}
+
           function splitIntoChunks(text, maxLen) {{
             const cleaned = (text || "").trim();
             if (!isSpeakableText(cleaned)) return [];
             if (cleaned.length <= maxLen) return [cleaned];
-            const sentences = cleaned.split(/(?<=[.!?])\\s+/);
+            // 마침표·느낌표·물음표·줄바꿈·쉼표 기준으로 세밀 분할 (iPadOS 장문 묵음 및 암기비법 멈춤 방지)
+            const splitRegex = IS_IPAD ? /(?<=[.!?,])\\s+|\\n+/ : /(?<=[.!?])\\s+|\\n+/;
+            const sentences = cleaned.split(splitRegex);
             const chunks = [];
             let buf = "";
             for (const s of sentences) {{
               const part = (s || "").trim();
               if (!isSpeakableText(part)) continue;
-              if (buf && (buf.length + 1 + part.length) > maxLen) {{
+              if (part.length > maxLen) {{
+                if (buf) {{ chunks.push(buf); buf = ""; }}
+                const subParts = part.split(/,\\s*/);
+                for (const sub of subParts) {{
+                  const sp = (sub || "").trim();
+                  if (!isSpeakableText(sp)) continue;
+                  if (sp.length > maxLen) {{
+                    splitByWords(sp, maxLen).forEach((wChunk) => chunks.push(wChunk));
+                  }} else if (buf && (buf.length + 2 + sp.length) > maxLen) {{
+                    chunks.push(buf);
+                    buf = sp;
+                  }} else {{
+                    buf = buf ? (buf + ", " + sp) : sp;
+                  }}
+                }}
+              }} else if (buf && (buf.length + 1 + part.length) > maxLen) {{
                 chunks.push(buf);
                 buf = part;
               }} else {{
@@ -2913,7 +3187,9 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
               const voices = synth.getVoices ? synth.getVoices() : [];
               if (!voices || voices.length === 0) return null;
               const koKr = voices.filter(v => v.lang && v.lang.toLowerCase() === "ko-kr");
-              const preferredNames = ["natural", "google", "samsung", "sunhi", "injoon", "yuna", "heami", "sora"];
+              const preferredNames = IS_IPAD
+                ? ["yuna", "sora", "korean", "natural", "google", "samsung"]
+                : ["natural", "google", "samsung", "sunhi", "injoon", "yuna", "heami", "sora"];
               const best = koKr.find(v => {{
                 const name = (v.name || "").toLowerCase();
                 return preferredNames.some(k => name.includes(k));
@@ -2949,8 +3225,8 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
                 }};
               }}
             }} catch (e) {{}}
-            // 최대 1초 대기 후 ko-KR / 기본 utterance fallback 진행
-            scheduleTimer(finish, 1000, expectedGen);
+            // 구형 iPad는 최대 1.2초, 일반 기기는 최대 1.0초 대기 후 ko-KR -> ko -> 기본 폴백
+            scheduleTimer(finish, IS_IPAD ? 1200 : 1000, expectedGen);
           }}
 
           function clickParentButton(keyName, labelText) {{
@@ -2979,7 +3255,7 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
 
           function estimateChunkMs(text) {{
             const len = Math.max(1, (text || "").length);
-            const rawMs = Math.round((len * 165) / Math.max(0.7, TTS_RATE));
+            const rawMs = Math.round((len * 165) / Math.max(0.7, EFFECTIVE_RATE));
             return Math.min(40000, Math.max(2200, rawMs));
           }}
 
@@ -3011,8 +3287,9 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
 
             const queue = [];
             let totalEstimatedMs = 0;
+            const maxChunkLen = IS_IPAD ? 145 : 150;
             for (const seg of (payload.segments || [])) {{
-              const chunks = splitIntoChunks(seg.text || "", 150);
+              const chunks = splitIntoChunks(seg.text || "", maxChunkLen);
               chunks.forEach((chunk, idx) => {{
                 const isLastChunk = idx === chunks.length - 1;
                 const pauseAfter = isLastChunk ? (seg.pause_after_ms || 0) : 280;
@@ -3093,7 +3370,9 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
 
             // 유효 텍스트가 0자면 사유 표시 후 카운트다운 자동 스킵
             if (queue.length === 0) {{
-              const skipMsg = "다음 문제 스킵: 문제/해답 내용 없음 (ID: " + cardIdLabel + ")";
+              const skipMsg =
+                (meta && meta.empty_reason) ||
+                ("다음 문제 스킵: 문제/해답 내용 없음 (ID: " + cardIdLabel + ")");
               finishCardOnce(skipMsg, Math.min(2, advanceAfterSec));
               return;
             }}
@@ -3262,19 +3541,20 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
               }};
 
               const utter = new UtterCtor(item.text);
-              utter.rate = TTS_RATE;
+              utter.rate = EFFECTIVE_RATE;
               utter.pitch = 1.0;
 
-              // 단계별 fallback: 0차 ko-KR + 선택 voice -> 1차 ko-KR 기본 -> 2차 lang 미지정 시스템 기본
+              // 단계별 fallback: 0차 ko-KR + 선택 voice -> 1차 ko-KR / ko 기본 -> 2차 lang 미지정 시스템 기본
               if (attempt === 0) {{
-                utter.lang = "ko-KR";
                 const voice = pickKoreanVoice(synth);
+                utter.lang = (voice && voice.lang) ? voice.lang : "ko-KR";
                 if (voice) utter.voice = voice;
               }} else if (attempt === 1) {{
-                utter.lang = "ko-KR";
+                utter.lang = IS_IPAD ? "ko" : "ko-KR";
               }}
 
               state.utterances.push(utter);
+              retainIPadUtterance(utter);
 
               utter.onstart = () => {{
                 markActuallyStarted();
@@ -3353,6 +3633,9 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
                 );
                 if (playTrigger) {{
                   try {{
+                    if (IS_IPAD) {{
+                      unlockIPadAudioContext();
+                    }}
                     const s = host.speechSynthesis || window.speechSynthesis;
                     if (s) {{
                       s.cancel();
@@ -3361,7 +3644,12 @@ def render_tts_runner(payload: dict | None, stop_seq: int, rate: float | None = 
                       if (Ctor) {{
                         const u = new Ctor(" ");
                         u.volume = 0;
-                        u.rate = 10;
+                        u.rate = IS_IPAD ? 1.0 : 10;
+                        u.pitch = 1.0;
+                        if (IS_IPAD) {{
+                          u.lang = "ko-KR";
+                          retainIPadUtterance(u);
+                        }}
                         s.speak(u);
                       }}
                     }}
@@ -3770,13 +4058,13 @@ def main():
             on_change=_on_deck_tts_mode_change,
         )
         only_with_mnemonic = False
-        if deck_tts_mode == PLAYLIST_MODE_ANSWER_MNEMONIC:
+        if deck_tts_mode in (PLAYLIST_MODE_MNEMONIC_ONLY, PLAYLIST_MODE_ANSWER_MNEMONIC):
             only_with_mnemonic = st.checkbox(
                 "암기 비법이 저장된 문항만 듣기",
                 value=False,
                 key="deck_tts_only_mnemonic",
             )
-        else:
+        elif deck_tts_mode == PLAYLIST_MODE_ANSWER_SOLUTION:
             st.checkbox(
                 "힌트도 함께 읽기 (저장된 힌트만 · 미저장 시 건너뜀)",
                 key="chk_include_hints_settings",
@@ -3790,14 +4078,27 @@ def main():
             only_with_mnemonic=only_with_mnemonic,
         )
         playable_count = len(playable_cards)
-        if deck_tts_mode == PLAYLIST_MODE_ANSWER_MNEMONIC:
+        if deck_tts_mode == PLAYLIST_MODE_ANSWER_ONLY:
+            st.caption(
+                f"현재 문제부터 {playable_count}문항 재생 (정답만 읽기 · 종료 후 {advance_sec_ui}초 카운트다운 이동)"
+            )
+        elif deck_tts_mode == PLAYLIST_MODE_MNEMONIC_ONLY:
             if only_with_mnemonic:
                 st.caption(
-                    f"현재 문제부터 {playable_count}문항 재생 (암기비법 저장 문항만 · 종료 후 {advance_sec_ui}초 카운트다운 이동)"
+                    f"현재 문제부터 {playable_count}문항 재생 (암기비법만 · 저장 문항만 · {advance_sec_ui}초 이동)"
                 )
             else:
                 st.caption(
-                    f"현재 문제부터 {playable_count}문항 재생 (비법 저장 {mnemonic_saved_count}/{len(filtered_cards)} · 종료 후 {advance_sec_ui}초 이동)"
+                    f"현재 문제부터 {playable_count}문항 재생 (암기비법만 · 저장 {mnemonic_saved_count}/{len(filtered_cards)} · 미저장 시 안내 후 자동 스킵)"
+                )
+        elif deck_tts_mode == PLAYLIST_MODE_ANSWER_MNEMONIC:
+            if only_with_mnemonic:
+                st.caption(
+                    f"현재 문제부터 {playable_count}문항 재생 (정답 → 암기비법 · 저장 문항만 · {advance_sec_ui}초 이동)"
+                )
+            else:
+                st.caption(
+                    f"현재 문제부터 {playable_count}문항 재생 (정답 → 암기비법 · 비법 저장 {mnemonic_saved_count}/{len(filtered_cards)} · {advance_sec_ui}초 이동)"
                 )
         else:
             hint_desc = "정답 + 해답 + 저장된 힌트" if include_hints_tts else "정답 + 해답 · 힌트 제외"
