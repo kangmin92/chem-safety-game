@@ -833,9 +833,11 @@ def check_owner_login() -> bool:
             st.session_state["authenticated"] = True
             st.session_state["session_key"] = get_study_session_key()
             st.session_state["study_session_restored"] = False
-            st.session_state["deck_tts_mode"] = PLAYLIST_MODE_ANSWER_HINTS
-            st.session_state["playlist_mode"] = PLAYLIST_MODE_ANSWER_HINTS
+            st.session_state["deck_tts_mode"] = DEFAULT_PLAYLIST_MODE
+            st.session_state["playlist_mode"] = DEFAULT_PLAYLIST_MODE
             st.session_state["tts_mode_user_selected"] = False
+            st.session_state["tts_rate"] = TTS_DEFAULT_RATE
+            st.session_state["tts_rate_user_selected"] = False
             st.rerun()
         else:
             st.error("비밀번호가 일치하지 않습니다.")
@@ -1508,11 +1510,13 @@ def restore_study_session_from_db(
     st.session_state["random_queue_scope"] = tuple(sorted(restored_active))
     st.session_state["random_queue_round_notice"] = False
     if not st.session_state.get("tts_mode_user_selected", False):
-        st.session_state["deck_tts_mode"] = PLAYLIST_MODE_ANSWER_HINTS
-        st.session_state["playlist_mode"] = PLAYLIST_MODE_ANSWER_HINTS
+        st.session_state["deck_tts_mode"] = DEFAULT_PLAYLIST_MODE
+        st.session_state["playlist_mode"] = DEFAULT_PLAYLIST_MODE
     else:
         st.session_state["deck_tts_mode"] = normalize_playlist_mode(st.session_state.get("deck_tts_mode"))
         st.session_state["playlist_mode"] = normalize_playlist_mode(st.session_state.get("playlist_mode"))
+    if not st.session_state.get("tts_rate_user_selected", False):
+        st.session_state["tts_rate"] = TTS_DEFAULT_RATE
     reset_card_view_state()
     st.session_state["study_session_restored"] = True
 
@@ -1577,6 +1581,8 @@ def clear_browser_study_session() -> None:
         "current_card_id",
         "deck_tts_mode",
         "tts_mode_user_selected",
+        "tts_rate",
+        "tts_rate_user_selected",
         "advance_after_sec",
         "hints_cache",
         "mnemonic_cache",
@@ -1615,13 +1621,14 @@ def reset_card_view_state() -> None:
     st.session_state["db_save_warning"] = None
 
 
-PLAYLIST_MODE_ANSWER_HINTS = "정답 + 힌트"
 PLAYLIST_MODE_ANSWER_ONLY = "정답만"
+PLAYLIST_MODE_ANSWER_HINTS = "정답 + 힌트"
 PLAYLIST_MODE_MNEMONIC_ONLY = "암기비법만"
 PLAYLIST_MODE_ANSWER_MNEMONIC = "정답 + 암기비법"
+DEFAULT_PLAYLIST_MODE = PLAYLIST_MODE_ANSWER_ONLY
 PLAYLIST_MODES = [
-    PLAYLIST_MODE_ANSWER_HINTS,
     PLAYLIST_MODE_ANSWER_ONLY,
+    PLAYLIST_MODE_ANSWER_HINTS,
     PLAYLIST_MODE_MNEMONIC_ONLY,
     PLAYLIST_MODE_ANSWER_MNEMONIC,
 ]
@@ -1629,10 +1636,10 @@ TTS_DEFAULT_ADVANCE_SEC = 3
 
 
 def normalize_playlist_mode(raw_mode: str | None) -> str:
-    """이전 세션에 남은 구형 모드 문자열을 '정답 + 힌트' 기본값으로 안전하게 마이그레이션."""
+    """유효한 듣기 모드가 아니면 기본값('정답만')으로 안전하게 폴백."""
     if raw_mode in PLAYLIST_MODES:
         return str(raw_mode)
-    return PLAYLIST_MODE_ANSWER_HINTS
+    return DEFAULT_PLAYLIST_MODE
 
 
 def get_advance_after_sec() -> int:
@@ -1645,6 +1652,10 @@ def get_advance_after_sec() -> int:
 
 def _on_deck_tts_mode_change() -> None:
     st.session_state["tts_mode_user_selected"] = True
+
+
+def _on_tts_rate_change() -> None:
+    st.session_state["tts_rate_user_selected"] = True
 
 
 def stop_playlist_autoplay(reason_segment: str = "정지됨") -> None:
@@ -1731,7 +1742,7 @@ def build_deck_playlist_ids(
 TTS_SENTENCE_PAUSE_MS = 300
 TTS_SECTION_PAUSE_MS = 700
 TTS_DECK_CARD_PAUSE_MS = 1600
-TTS_DEFAULT_RATE = 1.05
+TTS_DEFAULT_RATE = 1.0
 
 TTS_TERM_REPLACEMENTS: list[tuple[str, str]] = [
     (r"(?<![A-Za-z])O\s*/\s*X(?![A-Za-z])", "오 엑스"),
@@ -3978,14 +3989,22 @@ def main():
     st.session_state.setdefault("playlist_active", False)
     st.session_state.setdefault("playlist_ids", [])
     st.session_state.setdefault("playlist_index", 0)
-    st.session_state.setdefault("playlist_mode", PLAYLIST_MODE_ANSWER_HINTS)
-    st.session_state.setdefault("deck_tts_mode", PLAYLIST_MODE_ANSWER_HINTS)
     st.session_state.setdefault("tts_mode_user_selected", False)
+    if not st.session_state.get("tts_mode_user_selected", False):
+        st.session_state["playlist_mode"] = DEFAULT_PLAYLIST_MODE
+        st.session_state["deck_tts_mode"] = DEFAULT_PLAYLIST_MODE
+    else:
+        st.session_state.setdefault("playlist_mode", DEFAULT_PLAYLIST_MODE)
+        st.session_state.setdefault("deck_tts_mode", DEFAULT_PLAYLIST_MODE)
     st.session_state.setdefault("advance_after_sec", TTS_DEFAULT_ADVANCE_SEC)
     st.session_state.setdefault("playlist_segment", "대기 중")
     st.session_state.setdefault("playlist_status", "idle")
     st.session_state.setdefault("current_card_id", None)
-    st.session_state.setdefault("tts_rate", TTS_DEFAULT_RATE)
+    st.session_state.setdefault("tts_rate_user_selected", False)
+    if not st.session_state.get("tts_rate_user_selected", False):
+        st.session_state["tts_rate"] = TTS_DEFAULT_RATE
+    else:
+        st.session_state.setdefault("tts_rate", TTS_DEFAULT_RATE)
     st.session_state.setdefault("hints_cache", {})
     st.session_state.setdefault("mnemonic_cache", {})
     st.session_state.setdefault("db_save_warning", None)
@@ -4311,7 +4330,7 @@ def main():
         playable_count = len(playable_cards)
         if deck_tts_mode == PLAYLIST_MODE_ANSWER_ONLY:
             st.caption(
-                f"현재 문제부터 {playable_count}문항 재생 (문제 → 정답 · 종료 후 {advance_sec_ui}초 카운트다운 이동)"
+                f"기본 선택: 정답만 · 재생 버튼을 누르면 시작됩니다 (현재 문제부터 {playable_count}문항 · 문제 → 정답 · 종료 후 {advance_sec_ui}초 카운트다운 이동)"
             )
         elif deck_tts_mode == PLAYLIST_MODE_MNEMONIC_ONLY:
             if only_with_mnemonic:
@@ -4333,7 +4352,7 @@ def main():
                 )
         else:
             st.caption(
-                f"기본 선택: 정답 + 힌트 · 재생 버튼을 누르면 시작됩니다 ({playable_count}문항 · 문제 → 정답 → 저장된 힌트 1~3단계 · {advance_sec_ui}초 후 자동 이동)"
+                f"현재 문제부터 {playable_count}문항 재생 (문제 → 정답 → 저장된 힌트 1~3단계 · 종료 후 {advance_sec_ui}초 카운트다운 이동)"
             )
 
         # 덱 전체 듣기 실시간 상태 배너 (진행 중 / 정지됨 / 대기 중 한눈에 표시)
@@ -4417,6 +4436,7 @@ def main():
             max_value=1.35,
             step=0.05,
             key="tts_rate",
+            on_change=_on_tts_rate_change,
         )
         show_individual_tts = st.toggle(
             "개별 듣기 버튼 보기 (문제·정답·힌트·비법)",
