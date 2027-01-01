@@ -53,14 +53,16 @@ st.markdown(
         --btn-primary-emerald-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 12px rgba(5, 150, 105, 0.24);
         --btn-primary-emerald-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 6px 16px rgba(5, 150, 105, 0.34);
 
-        /* Primary-Matched Nav Yellow (← 이전 / → 다음) */
-        --btn-nav-yellow-bg: linear-gradient(180deg, #FACC15 0%, #EAB308 100%);
-        --btn-nav-yellow-hover: linear-gradient(180deg, #FDE047 0%, #CA8A04 100%);
-        --btn-nav-yellow-border: #CA8A04;
-        --btn-nav-yellow-border-hover: #A16207;
-        --btn-nav-yellow-text: #422006;
-        --btn-nav-yellow-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 12px rgba(234, 179, 8, 0.28);
-        --btn-nav-yellow-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 6px 16px rgba(202, 138, 4, 0.38);
+        /* Primary-Matched Nav Gold: Honey · Champagne Gold (← 이전 / → 다음) */
+        --btn-nav-gold-bg: linear-gradient(180deg, #F5D061 0%, #E2B33C 100%);
+        --btn-nav-gold-hover: linear-gradient(180deg, #F9DC7C 0%, #D9A526 100%);
+        --btn-nav-gold-active: linear-gradient(180deg, #D9A526 0%, #C49119 100%);
+        --btn-nav-gold-border: rgba(180, 125, 18, 0.45);
+        --btn-nav-gold-border-hover: rgba(161, 108, 12, 0.62);
+        --btn-nav-gold-text: #3A2506;
+        --btn-nav-gold-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 3px 10px rgba(180, 125, 18, 0.18);
+        --btn-nav-gold-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.48), 0 6px 16px rgba(161, 108, 12, 0.26);
+        --btn-nav-gold-shadow-active: inset 0 2px 4px rgba(66, 32, 6, 0.22);
 
         /* Tier 2: Secondary Audio (Raycast / Vercel) */
         --btn-audio-violet-bg: linear-gradient(180deg, #F5F3FF 0%, #EDE9FE 100%);
@@ -648,7 +650,7 @@ st.markdown(
         box-shadow: inset 0 2px 5px rgba(6, 78, 59, 0.3) !important;
     }
 
-    /* Primary-Matched Nav Yellow: ← 이전 / → 다음 (정답 보기와 동일 구조 + 노란색 톤, 전용 키 스코핑) */
+    /* Primary-Matched Nav Gold (v2-honey-champagne-gold): ← 이전 / → 다음 전용 키 스코핑 */
     .st-key-btn_prev_card div[data-testid="stButton"] > button,
     .st-key-btn_next_card div[data-testid="stButton"] > button {
         width: 100% !important;
@@ -656,32 +658,42 @@ st.markdown(
         height: var(--btn-height) !important;
         border-radius: var(--btn-radius) !important;
         font-weight: 600 !important;
-        background: var(--btn-nav-yellow-bg) !important;
-        background-color: #EAB308 !important;
-        color: var(--btn-nav-yellow-text) !important;
-        border: 1px solid var(--btn-nav-yellow-border) !important;
-        box-shadow: var(--btn-nav-yellow-shadow) !important;
+        white-space: nowrap !important;
+        background: var(--btn-nav-gold-bg) !important;
+        background-color: #E2B33C !important;
+        color: var(--btn-nav-gold-text) !important;
+        border: 1px solid var(--btn-nav-gold-border) !important;
+        box-shadow: var(--btn-nav-gold-shadow) !important;
+    }
+    .st-key-btn_prev_card div[data-testid="stButton"] > button:not(:disabled) p,
+    .st-key-btn_next_card div[data-testid="stButton"] > button:not(:disabled) p {
+        color: var(--btn-nav-gold-text) !important;
+        white-space: nowrap !important;
     }
     .st-key-btn_prev_card div[data-testid="stButton"] > button:hover:not(:disabled),
     .st-key-btn_next_card div[data-testid="stButton"] > button:hover:not(:disabled) {
-        background: var(--btn-nav-yellow-hover) !important;
-        background-color: #CA8A04 !important;
-        color: var(--btn-nav-yellow-text) !important;
-        border-color: var(--btn-nav-yellow-border-hover) !important;
+        background: var(--btn-nav-gold-hover) !important;
+        background-color: #D9A526 !important;
+        color: var(--btn-nav-gold-text) !important;
+        border-color: var(--btn-nav-gold-border-hover) !important;
         transform: translateY(-1px) !important;
-        box-shadow: var(--btn-nav-yellow-shadow-hover) !important;
+        box-shadow: var(--btn-nav-gold-shadow-hover) !important;
     }
     .st-key-btn_prev_card div[data-testid="stButton"] > button:active:not(:disabled),
     .st-key-btn_next_card div[data-testid="stButton"] > button:active:not(:disabled) {
+        background: var(--btn-nav-gold-active) !important;
+        background-color: #C49119 !important;
+        color: var(--btn-nav-gold-text) !important;
         transform: translateY(0) !important;
-        box-shadow: inset 0 2px 5px rgba(66, 32, 6, 0.24) !important;
+        box-shadow: var(--btn-nav-gold-shadow-active) !important;
     }
     .st-key-btn_prev_card div[data-testid="stButton"] > button:disabled,
     .st-key-btn_next_card div[data-testid="stButton"] > button:disabled {
-        opacity: 0.48 !important;
-        background: linear-gradient(180deg, #FEF08A 0%, #FDE047 100%) !important;
-        color: #713F12 !important;
-        border: 1px solid #EAB308 !important;
+        opacity: 0.52 !important;
+        background: linear-gradient(180deg, #FBF0C4 0%, #EFE0A5 100%) !important;
+        background-color: #EFE0A5 !important;
+        color: #6B4D1E !important;
+        border: 1px solid rgba(180, 125, 18, 0.28) !important;
         box-shadow: none !important;
         transform: none !important;
         cursor: not-allowed !important;
