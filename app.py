@@ -53,6 +53,15 @@ st.markdown(
         --btn-primary-emerald-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 12px rgba(5, 150, 105, 0.24);
         --btn-primary-emerald-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 6px 16px rgba(5, 150, 105, 0.34);
 
+        /* Primary-Matched Nav Yellow (← 이전 / → 다음) */
+        --btn-nav-yellow-bg: linear-gradient(180deg, #FACC15 0%, #EAB308 100%);
+        --btn-nav-yellow-hover: linear-gradient(180deg, #FDE047 0%, #CA8A04 100%);
+        --btn-nav-yellow-border: #CA8A04;
+        --btn-nav-yellow-border-hover: #A16207;
+        --btn-nav-yellow-text: #422006;
+        --btn-nav-yellow-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 12px rgba(234, 179, 8, 0.28);
+        --btn-nav-yellow-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 6px 16px rgba(202, 138, 4, 0.38);
+
         /* Tier 2: Secondary Audio (Raycast / Vercel) */
         --btn-audio-violet-bg: linear-gradient(180deg, #F5F3FF 0%, #EDE9FE 100%);
         --btn-audio-violet-hover: linear-gradient(180deg, #EDE9FE 0%, #DDD6FE 100%);
@@ -526,9 +535,11 @@ st.markdown(
         min-width: 0;
         text-align: right;
     }
-    /* 퀴즈 액션 버튼 영역 전용: 좌/우 열 동일 너비(width: 100%), 왼쪽 열 유지, 오른쪽 열 우측 정렬 */
+    /* 퀴즈 액션 및 편집·관리 버튼 영역 전용: 좌/우 열 동일 너비(width: 100%), 왼쪽 열 유지, 오른쪽 열 우측 정렬 */
     .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"],
-    .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
+    .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="column"],
+    .st-key-quiz_manage_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"],
+    .st-key-quiz_manage_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
         flex: 1 1 0% !important;
         min-width: 0 !important;
         width: 100% !important;
@@ -537,20 +548,30 @@ st.markdown(
     .st-key-quiz_action_buttons div[data-testid="stElementContainer"],
     .st-key-quiz_action_buttons div[data-testid="element-container"],
     .st-key-quiz_action_buttons div[data-testid="stButton"],
-    .st-key-quiz_action_buttons div.stButton {
+    .st-key-quiz_action_buttons div.stButton,
+    .st-key-quiz_manage_buttons div[data-testid="stVerticalBlock"],
+    .st-key-quiz_manage_buttons div[data-testid="stElementContainer"],
+    .st-key-quiz_manage_buttons div[data-testid="element-container"],
+    .st-key-quiz_manage_buttons div[data-testid="stButton"],
+    .st-key-quiz_manage_buttons div.stButton {
         width: 100% !important;
         max-width: 100% !important;
         min-width: 0 !important;
         display: flex !important;
         box-sizing: border-box !important;
     }
-    .st-key-quiz_action_buttons div[data-testid="stVerticalBlock"] {
+    .st-key-quiz_action_buttons div[data-testid="stVerticalBlock"],
+    .st-key-quiz_manage_buttons div[data-testid="stVerticalBlock"] {
         flex-direction: column !important;
     }
     .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:nth-child(2),
     .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="column"]:nth-child(2),
     .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:nth-child(2) div[data-testid="stVerticalBlock"],
-    .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="column"]:nth-child(2) div[data-testid="stVerticalBlock"] {
+    .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="column"]:nth-child(2) div[data-testid="stVerticalBlock"],
+    .st-key-quiz_manage_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:nth-child(2),
+    .st-key-quiz_manage_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="column"]:nth-child(2),
+    .st-key-quiz_manage_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:nth-child(2) div[data-testid="stVerticalBlock"],
+    .st-key-quiz_manage_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="column"]:nth-child(2) div[data-testid="stVerticalBlock"] {
         align-items: flex-end !important;
     }
     .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:nth-child(2) div[data-testid="stElementContainer"],
@@ -560,7 +581,15 @@ st.markdown(
     .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:nth-child(2) div[data-testid="stButton"],
     .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="column"]:nth-child(2) div[data-testid="stButton"],
     .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:nth-child(2) div.stButton,
-    .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="column"]:nth-child(2) div.stButton {
+    .st-key-quiz_action_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="column"]:nth-child(2) div.stButton,
+    .st-key-quiz_manage_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:nth-child(2) div[data-testid="stElementContainer"],
+    .st-key-quiz_manage_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="column"]:nth-child(2) div[data-testid="stElementContainer"],
+    .st-key-quiz_manage_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:nth-child(2) div[data-testid="element-container"],
+    .st-key-quiz_manage_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="column"]:nth-child(2) div[data-testid="element-container"],
+    .st-key-quiz_manage_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:nth-child(2) div[data-testid="stButton"],
+    .st-key-quiz_manage_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="column"]:nth-child(2) div[data-testid="stButton"],
+    .st-key-quiz_manage_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:nth-child(2) div.stButton,
+    .st-key-quiz_manage_buttons div[data-testid="stHorizontalBlock"] > div[data-testid="column"]:nth-child(2) div.stButton {
         justify-content: flex-end !important;
     }
     /* ==============================================================
@@ -617,6 +646,45 @@ st.markdown(
     .st-key-btn_mark_correct div[data-testid="stButton"] > button:active:not(:disabled) {
         transform: translateY(0) !important;
         box-shadow: inset 0 2px 5px rgba(6, 78, 59, 0.3) !important;
+    }
+
+    /* Primary-Matched Nav Yellow: ← 이전 / → 다음 (정답 보기와 동일 구조 + 노란색 톤, 전용 키 스코핑) */
+    .st-key-btn_prev_card div[data-testid="stButton"] > button,
+    .st-key-btn_next_card div[data-testid="stButton"] > button {
+        width: 100% !important;
+        min-height: var(--btn-height) !important;
+        height: var(--btn-height) !important;
+        border-radius: var(--btn-radius) !important;
+        font-weight: 600 !important;
+        background: var(--btn-nav-yellow-bg) !important;
+        background-color: #EAB308 !important;
+        color: var(--btn-nav-yellow-text) !important;
+        border: 1px solid var(--btn-nav-yellow-border) !important;
+        box-shadow: var(--btn-nav-yellow-shadow) !important;
+    }
+    .st-key-btn_prev_card div[data-testid="stButton"] > button:hover:not(:disabled),
+    .st-key-btn_next_card div[data-testid="stButton"] > button:hover:not(:disabled) {
+        background: var(--btn-nav-yellow-hover) !important;
+        background-color: #CA8A04 !important;
+        color: var(--btn-nav-yellow-text) !important;
+        border-color: var(--btn-nav-yellow-border-hover) !important;
+        transform: translateY(-1px) !important;
+        box-shadow: var(--btn-nav-yellow-shadow-hover) !important;
+    }
+    .st-key-btn_prev_card div[data-testid="stButton"] > button:active:not(:disabled),
+    .st-key-btn_next_card div[data-testid="stButton"] > button:active:not(:disabled) {
+        transform: translateY(0) !important;
+        box-shadow: inset 0 2px 5px rgba(66, 32, 6, 0.24) !important;
+    }
+    .st-key-btn_prev_card div[data-testid="stButton"] > button:disabled,
+    .st-key-btn_next_card div[data-testid="stButton"] > button:disabled {
+        opacity: 0.48 !important;
+        background: linear-gradient(180deg, #FEF08A 0%, #FDE047 100%) !important;
+        color: #713F12 !important;
+        border: 1px solid #EAB308 !important;
+        box-shadow: none !important;
+        transform: none !important;
+        cursor: not-allowed !important;
     }
 
     /* Tier 2 — Secondary Audio (Raycast / Vercel 틴트 + 선명한 보더) */
@@ -745,17 +813,13 @@ st.markdown(
         border-color: #FDA4AF !important;
         box-shadow: 0 4px 10px rgba(190, 18, 60, 0.12) !important;
     }
-    [class*="st-key-toggle_edit_"] div[data-testid="stButton"] > button,
-    .st-key-btn_prev_card div[data-testid="stButton"] > button,
-    .st-key-btn_next_card div[data-testid="stButton"] > button {
+    [class*="st-key-toggle_edit_"] div[data-testid="stButton"] > button {
         background: var(--btn-ghost-bg) !important;
         color: #334155 !important;
         border: 1px solid var(--btn-ghost-border) !important;
         box-shadow: var(--btn-ghost-shadow) !important;
     }
-    [class*="st-key-toggle_edit_"] div[data-testid="stButton"] > button:hover:not(:disabled),
-    .st-key-btn_prev_card div[data-testid="stButton"] > button:hover:not(:disabled),
-    .st-key-btn_next_card div[data-testid="stButton"] > button:hover:not(:disabled) {
+    [class*="st-key-toggle_edit_"] div[data-testid="stButton"] > button:hover:not(:disabled) {
         background: var(--btn-ghost-hover) !important;
         color: #1E293B !important;
         border-color: var(--btn-ghost-border-hover) !important;
@@ -4966,10 +5030,36 @@ def main():
                 st.rerun()
 
     # ==========================================================
-    # 2) 조작 버튼 그룹 모음 (카드 묶음 아래쪽에 균형 배치)
+    # 2) 조작 버튼 그룹 모음 (정답 보기 최상단 -> 이전/다음 -> 듣기 -> 학습 도우미 -> 판정)
     # ==========================================================
     with st.container(key="quiz_action_buttons"):
-        # 현재 문제 조합 듣기 + 화면 연동: [▶ 정답+힌트] (좌) | [▶ 정답+암기비법] (우)
+        # 1행: 정답 보기/숨기기 버튼 (최상단 핵심 학습 액션 — 전체 너비 슬레이트 블루 채움)
+        if st.button(
+            "정답 숨기기" if st.session_state["show_answer"] else "정답 보기",
+            key="btn_toggle_answer",
+            use_container_width=True,
+        ):
+            stop_playlist_autoplay()
+            st.session_state["show_answer"] = not st.session_state["show_answer"]
+            st.rerun()
+
+        # 2행: 탐색 2열 가로 그룹 (노란색 톤): [← 이전] [→ 다음]
+        col_prev, col_next = st.columns(2)
+        with col_prev:
+            if st.button("← 이전", key="btn_prev_card", disabled=(history_idx <= 0), use_container_width=True):
+                stop_playlist_autoplay()
+                new_idx = history_idx - 1
+                st.session_state["history_index"] = new_idx
+                st.session_state["current_card_id"] = history[new_idx]
+                reset_card_view_state()
+                save_study_session_to_db(supabase)
+                st.rerun()
+        with col_next:
+            if st.button("→ 다음", key="btn_next_card", use_container_width=True):
+                advance_to_next_card(filtered_cards, pick_mode, card["id"], supabase=supabase)
+                st.rerun()
+
+        # 3행: 현재 문제 조합 듣기 + 화면 연동 (위치 교환 유지): [▶ 정답+힌트] (좌) | [▶ 정답+암기비법] (우)
         col_qa, col_qm = st.columns(2)
         with col_qa:
             if st.button("▶ 정답+힌트", key=f"btn_qa_tts_{card['id']}", use_container_width=True):
@@ -5057,7 +5147,7 @@ def main():
                     queue_auto_speak(qm_segments)
                 st.rerun()
 
-        # 학습 도우미 2열 가로 그룹: [힌트 (x/3)] [암기 비법]
+        # 4행: 학습 도우미 2열 가로 그룹: [힌트 (x/3)] [암기 비법]
         hint_btn_label = (
             f"힌트 ({st.session_state['hint_level']}/3) · 저장"
             if saved_hints
@@ -5119,17 +5209,7 @@ def main():
                     st.session_state["show_mnemonic"] = True
                 st.rerun()
 
-        # 정답 보기/숨기기 버튼 (핵심 학습 액션 — 전체 너비 슬레이트 블루 채움)
-        if st.button(
-            "정답 숨기기" if st.session_state["show_answer"] else "정답 보기",
-            key="btn_toggle_answer",
-            use_container_width=True,
-        ):
-            stop_playlist_autoplay()
-            st.session_state["show_answer"] = not st.session_state["show_answer"]
-            st.rerun()
-
-        # 판정 2열 가로 그룹 (핵심 학습 액션): [✓ 정답] [✕ 오답]
+        # 5행: 판정 2열 가로 그룹 (핵심 학습 액션): [✓ 정답] [✕ 오답]
         col_ok, col_no = st.columns(2)
         with col_ok:
             if st.button("✓ 정답", key="btn_mark_correct", use_container_width=True):
@@ -5156,116 +5236,107 @@ def main():
                 advance_to_next_card(filtered_cards, pick_mode, card["id"], supabase=supabase)
                 st.rerun()
 
-        # 탐색 2열 가로 그룹: [← 이전] [→ 다음]
-        col_prev, col_next = st.columns(2)
-        with col_prev:
-            if st.button("← 이전", key="btn_prev_card", disabled=(history_idx <= 0), use_container_width=True):
-                stop_playlist_autoplay()
-                new_idx = history_idx - 1
-                st.session_state["history_index"] = new_idx
-                st.session_state["current_card_id"] = history[new_idx]
-                reset_card_view_state()
-                save_study_session_to_db(supabase)
-                st.rerun()
-        with col_next:
-            if st.button("→ 다음", key="btn_next_card", use_container_width=True):
-                advance_to_next_card(filtered_cards, pick_mode, card["id"], supabase=supabase)
-                st.rerun()
+    # 편집 · 관리 패널 (학습 설정과 동일 접이식 UX, 기본 접힘 — 열기/닫기 시 현재 문제·덱·TTS·세션 유지)
+    manage_expanded = bool(
+        st.session_state["edit_hints_open"]
+        or st.session_state["edit_mnemonic_open"]
+        or st.session_state["edit_card_open"]
+        or st.session_state["delete_card_confirm_open"]
+    )
+    with st.expander("🛠️ 편집 · 관리", expanded=manage_expanded):
+        with st.container(key="quiz_manage_buttons"):
+            # 수정 2열 가로 그룹: [✎ 힌트 수정] [✎ 비법 수정]
+            col_eh, col_em = st.columns(2)
+            with col_eh:
+                if st.button(
+                    "✕ 힌트 닫기" if st.session_state["edit_hints_open"] else "✎ 힌트 수정",
+                    key=f"toggle_edit_hints_{card['id']}",
+                    use_container_width=True,
+                ):
+                    stop_playlist_autoplay()
+                    st.session_state["edit_hints_open"] = not st.session_state["edit_hints_open"]
+                    st.rerun()
+            with col_em:
+                if st.button(
+                    "✕ 비법 닫기" if st.session_state["edit_mnemonic_open"] else "✎ 비법 수정",
+                    key=f"toggle_edit_mnemonic_{card['id']}",
+                    use_container_width=True,
+                ):
+                    stop_playlist_autoplay()
+                    st.session_state["edit_mnemonic_open"] = not st.session_state["edit_mnemonic_open"]
+                    st.rerun()
 
-        st.markdown('<div class="btn-group-sep">편집 · 관리</div>', unsafe_allow_html=True)
+            # 삭제 2열 가로 그룹 (수정 행 바로 아래, 은은한 레드 톤 #DC2626/#BE123C): [− 힌트 삭제] [− 비법 삭제]
+            has_deletable_hints = bool(saved_hints) or bool(
+                hints_data and "error" not in hints_data and st.session_state["hint_level"] >= 1
+            )
+            has_deletable_mnemonic = bool(saved_mnemonic) or bool(
+                st.session_state["show_mnemonic"] and mnemonic_data and "error" not in mnemonic_data
+            )
+            col_dh, col_dm = st.columns(2)
+            with col_dh:
+                if st.button(
+                    "− 힌트 삭제",
+                    key=f"del_hints_{card['id']}",
+                    disabled=(not has_deletable_hints),
+                    use_container_width=True,
+                ):
+                    stop_playlist_autoplay()
+                    del_err = delete_study_aid_from_db(supabase, card, "hints")
+                    st.session_state["hints_data"] = None
+                    st.session_state["hints_source"] = None
+                    st.session_state["hint_level"] = 0
+                    st.session_state["edit_hints_open"] = False
+                    if del_err is None:
+                        st.session_state["hints_delete_success"] = True
+                        st.session_state["db_save_warning"] = None
+                    else:
+                        st.session_state["db_save_warning"] = del_err
+                    st.rerun()
+            with col_dm:
+                if st.button(
+                    "− 비법 삭제",
+                    key=f"del_mnemonic_{card['id']}",
+                    disabled=(not has_deletable_mnemonic),
+                    use_container_width=True,
+                ):
+                    stop_playlist_autoplay()
+                    del_err = delete_study_aid_from_db(supabase, card, "mnemonic")
+                    st.session_state["mnemonic_data"] = None
+                    st.session_state["mnemonic_source"] = None
+                    st.session_state["show_mnemonic"] = False
+                    st.session_state["edit_mnemonic_open"] = False
+                    if del_err is None:
+                        st.session_state["mnemonic_delete_success"] = True
+                        st.session_state["db_save_warning"] = None
+                    else:
+                        st.session_state["db_save_warning"] = del_err
+                    st.rerun()
 
-        # 수정 2열 가로 그룹: [✎ 힌트 수정] [✎ 비법 수정]
-        col_eh, col_em = st.columns(2)
-        with col_eh:
-            if st.button(
-                "✕ 힌트 닫기" if st.session_state["edit_hints_open"] else "✎ 힌트 수정",
-                key=f"toggle_edit_hints_{card['id']}",
-                use_container_width=True,
-            ):
-                stop_playlist_autoplay()
-                st.session_state["edit_hints_open"] = not st.session_state["edit_hints_open"]
-                st.rerun()
-        with col_em:
-            if st.button(
-                "✕ 비법 닫기" if st.session_state["edit_mnemonic_open"] else "✎ 비법 수정",
-                key=f"toggle_edit_mnemonic_{card['id']}",
-                use_container_width=True,
-            ):
-                stop_playlist_autoplay()
-                st.session_state["edit_mnemonic_open"] = not st.session_state["edit_mnemonic_open"]
-                st.rerun()
-
-        # 삭제 2열 가로 그룹 (수정 행 바로 아래, 은은한 레드 톤 #DC2626): [− 힌트 삭제] [− 비법 삭제]
-        has_deletable_hints = bool(saved_hints) or bool(
-            hints_data and "error" not in hints_data and st.session_state["hint_level"] >= 1
-        )
-        has_deletable_mnemonic = bool(saved_mnemonic) or bool(
-            st.session_state["show_mnemonic"] and mnemonic_data and "error" not in mnemonic_data
-        )
-        col_dh, col_dm = st.columns(2)
-        with col_dh:
-            if st.button(
-                "− 힌트 삭제",
-                key=f"del_hints_{card['id']}",
-                disabled=(not has_deletable_hints),
-                use_container_width=True,
-            ):
-                stop_playlist_autoplay()
-                del_err = delete_study_aid_from_db(supabase, card, "hints")
-                st.session_state["hints_data"] = None
-                st.session_state["hints_source"] = None
-                st.session_state["hint_level"] = 0
-                st.session_state["edit_hints_open"] = False
-                if del_err is None:
-                    st.session_state["hints_delete_success"] = True
-                    st.session_state["db_save_warning"] = None
-                else:
-                    st.session_state["db_save_warning"] = del_err
-                st.rerun()
-        with col_dm:
-            if st.button(
-                "− 비법 삭제",
-                key=f"del_mnemonic_{card['id']}",
-                disabled=(not has_deletable_mnemonic),
-                use_container_width=True,
-            ):
-                stop_playlist_autoplay()
-                del_err = delete_study_aid_from_db(supabase, card, "mnemonic")
-                st.session_state["mnemonic_data"] = None
-                st.session_state["mnemonic_source"] = None
-                st.session_state["show_mnemonic"] = False
-                st.session_state["edit_mnemonic_open"] = False
-                if del_err is None:
-                    st.session_state["mnemonic_delete_success"] = True
-                    st.session_state["db_save_warning"] = None
-                else:
-                    st.session_state["db_save_warning"] = del_err
-                st.rerun()
-
-        # 현재 문제 관리 2열 가로 그룹: [✎ 문제 수정] [− 문제 삭제]
-        col_ec, col_dc = st.columns(2)
-        with col_ec:
-            if st.button(
-                "✕ 수정 닫기" if st.session_state["edit_card_open"] else "✎ 문제 수정",
-                key=f"toggle_edit_card_{card['id']}",
-                use_container_width=True,
-            ):
-                stop_playlist_autoplay()
-                st.session_state["edit_card_open"] = not st.session_state["edit_card_open"]
-                if st.session_state["edit_card_open"]:
-                    st.session_state["delete_card_confirm_open"] = False
-                st.rerun()
-        with col_dc:
-            if st.button(
-                "✕ 삭제 취소" if st.session_state["delete_card_confirm_open"] else "− 문제 삭제",
-                key=f"toggle_del_card_{card['id']}",
-                use_container_width=True,
-            ):
-                stop_playlist_autoplay()
-                st.session_state["delete_card_confirm_open"] = not st.session_state["delete_card_confirm_open"]
-                if st.session_state["delete_card_confirm_open"]:
-                    st.session_state["edit_card_open"] = False
-                st.rerun()
+            # 현재 문제 관리 2열 가로 그룹: [✎ 문제 수정] [− 문제 삭제]
+            col_ec, col_dc = st.columns(2)
+            with col_ec:
+                if st.button(
+                    "✕ 수정 닫기" if st.session_state["edit_card_open"] else "✎ 문제 수정",
+                    key=f"toggle_edit_card_{card['id']}",
+                    use_container_width=True,
+                ):
+                    stop_playlist_autoplay()
+                    st.session_state["edit_card_open"] = not st.session_state["edit_card_open"]
+                    if st.session_state["edit_card_open"]:
+                        st.session_state["delete_card_confirm_open"] = False
+                    st.rerun()
+            with col_dc:
+                if st.button(
+                    "✕ 삭제 취소" if st.session_state["delete_card_confirm_open"] else "− 문제 삭제",
+                    key=f"toggle_del_card_{card['id']}",
+                    use_container_width=True,
+                ):
+                    stop_playlist_autoplay()
+                    st.session_state["delete_card_confirm_open"] = not st.session_state["delete_card_confirm_open"]
+                    if st.session_state["delete_card_confirm_open"]:
+                        st.session_state["edit_card_open"] = False
+                    st.rerun()
 
     # 새 문제 추가 (접이식 관리 패널)
     with st.expander("➕ 새 문제 추가", expanded=False):
