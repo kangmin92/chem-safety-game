@@ -53,16 +53,17 @@ st.markdown(
         --btn-primary-emerald-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 12px rgba(5, 150, 105, 0.24);
         --btn-primary-emerald-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 6px 16px rgba(5, 150, 105, 0.34);
 
-        /* Primary-Matched Nav Gold: Honey · Champagne Gold (← 이전 / → 다음) */
-        --btn-nav-gold-bg: linear-gradient(180deg, #F5D061 0%, #E2B33C 100%);
-        --btn-nav-gold-hover: linear-gradient(180deg, #F9DC7C 0%, #D9A526 100%);
-        --btn-nav-gold-active: linear-gradient(180deg, #D9A526 0%, #C49119 100%);
-        --btn-nav-gold-border: rgba(180, 125, 18, 0.45);
-        --btn-nav-gold-border-hover: rgba(161, 108, 12, 0.62);
-        --btn-nav-gold-text: #3A2506;
-        --btn-nav-gold-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 3px 10px rgba(180, 125, 18, 0.18);
-        --btn-nav-gold-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.48), 0 6px 16px rgba(161, 108, 12, 0.26);
-        --btn-nav-gold-shadow-active: inset 0 2px 4px rgba(66, 32, 6, 0.22);
+        /* Primary-Matched Nav Forsythia Yellow (← 이전 / → 다음) */
+        --btn-nav-forsythia-bg: linear-gradient(180deg, #FFE63B 0%, #F7C600 100%);
+        --btn-nav-forsythia-hover: linear-gradient(180deg, #FFF066 0%, #EAB308 100%);
+        --btn-nav-forsythia-active: linear-gradient(180deg, #EAB308 0%, #CA8A04 100%);
+        --btn-nav-forsythia-border: #C89600;
+        --btn-nav-forsythia-border-hover: #B47D00;
+        --btn-nav-forsythia-text: #FFFFFF;
+        --btn-nav-forsythia-stroke: #111827;
+        --btn-nav-forsythia-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 3px 10px rgba(200, 150, 0, 0.24);
+        --btn-nav-forsythia-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.52), 0 6px 16px rgba(234, 179, 8, 0.38);
+        --btn-nav-forsythia-shadow-active: inset 0 2px 5px rgba(66, 32, 6, 0.28);
 
         /* Tier 2: Secondary Audio (Raycast / Vercel) */
         --btn-audio-violet-bg: linear-gradient(180deg, #F5F3FF 0%, #EDE9FE 100%);
@@ -650,50 +651,81 @@ st.markdown(
         box-shadow: inset 0 2px 5px rgba(6, 78, 59, 0.3) !important;
     }
 
-    /* Primary-Matched Nav Gold (v2-honey-champagne-gold): ← 이전 / → 다음 전용 키 스코핑 */
+    /* Primary-Matched Nav Forsythia Yellow (v3-forsythia-outlined-white): ← 이전 / → 다음 전용 키 스코핑 */
     .st-key-btn_prev_card div[data-testid="stButton"] > button,
     .st-key-btn_next_card div[data-testid="stButton"] > button {
         width: 100% !important;
         min-height: var(--btn-height) !important;
         height: var(--btn-height) !important;
         border-radius: var(--btn-radius) !important;
-        font-weight: 600 !important;
+        font-weight: 700 !important;
+        letter-spacing: 0.01em !important;
         white-space: nowrap !important;
-        background: var(--btn-nav-gold-bg) !important;
-        background-color: #E2B33C !important;
-        color: var(--btn-nav-gold-text) !important;
-        border: 1px solid var(--btn-nav-gold-border) !important;
-        box-shadow: var(--btn-nav-gold-shadow) !important;
+        background: var(--btn-nav-forsythia-bg) !important;
+        background-color: #F7C600 !important;
+        color: var(--btn-nav-forsythia-text) !important;
+        border: 1px solid var(--btn-nav-forsythia-border) !important;
+        box-shadow: var(--btn-nav-forsythia-shadow) !important;
+        -webkit-text-stroke: 0.9px var(--btn-nav-forsythia-stroke) !important;
+        paint-order: stroke fill !important;
+        text-shadow:
+            -1px -1px 0 #111827,
+             1px -1px 0 #111827,
+            -1px  1px 0 #111827,
+             1px  1px 0 #111827,
+             0    0   2px rgba(0, 0, 0, 0.85) !important;
     }
-    .st-key-btn_prev_card div[data-testid="stButton"] > button:not(:disabled) p,
-    .st-key-btn_next_card div[data-testid="stButton"] > button:not(:disabled) p {
-        color: var(--btn-nav-gold-text) !important;
+    .st-key-btn_prev_card div[data-testid="stButton"] > button > div,
+    .st-key-btn_next_card div[data-testid="stButton"] > button > div,
+    .st-key-btn_prev_card div[data-testid="stButton"] > button p,
+    .st-key-btn_next_card div[data-testid="stButton"] > button p,
+    .st-key-btn_prev_card div[data-testid="stButton"] > button span,
+    .st-key-btn_next_card div[data-testid="stButton"] > button span {
+        color: #FFFFFF !important;
+        font-weight: 700 !important;
+        letter-spacing: 0.01em !important;
         white-space: nowrap !important;
+        -webkit-text-stroke: 0.9px #111827 !important;
+        paint-order: stroke fill !important;
+        text-shadow:
+            -1px -1px 0 #111827,
+             1px -1px 0 #111827,
+            -1px  1px 0 #111827,
+             1px  1px 0 #111827,
+             0    0   2px rgba(0, 0, 0, 0.85) !important;
+    }
+    .st-key-btn_prev_card div[data-testid="stButton"] > button svg,
+    .st-key-btn_next_card div[data-testid="stButton"] > button svg,
+    .st-key-btn_prev_card div[data-testid="stButton"] > button svg path,
+    .st-key-btn_next_card div[data-testid="stButton"] > button svg path {
+        stroke: #111827 !important;
+        stroke-width: 1.5 !important;
+        fill: #FFFFFF !important;
     }
     .st-key-btn_prev_card div[data-testid="stButton"] > button:hover:not(:disabled),
     .st-key-btn_next_card div[data-testid="stButton"] > button:hover:not(:disabled) {
-        background: var(--btn-nav-gold-hover) !important;
-        background-color: #D9A526 !important;
-        color: var(--btn-nav-gold-text) !important;
-        border-color: var(--btn-nav-gold-border-hover) !important;
+        background: var(--btn-nav-forsythia-hover) !important;
+        background-color: #EAB308 !important;
+        color: #FFFFFF !important;
+        border-color: var(--btn-nav-forsythia-border-hover) !important;
         transform: translateY(-1px) !important;
-        box-shadow: var(--btn-nav-gold-shadow-hover) !important;
+        box-shadow: var(--btn-nav-forsythia-shadow-hover) !important;
     }
     .st-key-btn_prev_card div[data-testid="stButton"] > button:active:not(:disabled),
     .st-key-btn_next_card div[data-testid="stButton"] > button:active:not(:disabled) {
-        background: var(--btn-nav-gold-active) !important;
-        background-color: #C49119 !important;
-        color: var(--btn-nav-gold-text) !important;
+        background: var(--btn-nav-forsythia-active) !important;
+        background-color: #CA8A04 !important;
+        color: #FFFFFF !important;
         transform: translateY(0) !important;
-        box-shadow: var(--btn-nav-gold-shadow-active) !important;
+        box-shadow: var(--btn-nav-forsythia-shadow-active) !important;
     }
     .st-key-btn_prev_card div[data-testid="stButton"] > button:disabled,
     .st-key-btn_next_card div[data-testid="stButton"] > button:disabled {
         opacity: 0.52 !important;
-        background: linear-gradient(180deg, #FBF0C4 0%, #EFE0A5 100%) !important;
-        background-color: #EFE0A5 !important;
-        color: #6B4D1E !important;
-        border: 1px solid rgba(180, 125, 18, 0.28) !important;
+        background: linear-gradient(180deg, #FFF394 0%, #FDE047 100%) !important;
+        background-color: #FDE047 !important;
+        color: #FFFFFF !important;
+        border: 1px solid #D4A900 !important;
         box-shadow: none !important;
         transform: none !important;
         cursor: not-allowed !important;
