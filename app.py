@@ -53,17 +53,17 @@ st.markdown(
         --btn-primary-emerald-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 12px rgba(5, 150, 105, 0.24);
         --btn-primary-emerald-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 6px 16px rgba(5, 150, 105, 0.34);
 
-        /* Primary-Matched Nav Forsythia Yellow (← 이전 / → 다음) */
-        --btn-nav-forsythia-bg: linear-gradient(180deg, #FFE63B 0%, #F7C600 100%);
-        --btn-nav-forsythia-hover: linear-gradient(180deg, #FFF066 0%, #EAB308 100%);
-        --btn-nav-forsythia-active: linear-gradient(180deg, #EAB308 0%, #CA8A04 100%);
+        /* Flat Nav Forsythia Yellow (← 이전 / 다음 →) */
+        --btn-nav-forsythia-bg: #F7C600;
+        --btn-nav-forsythia-hover: #EAB308;
+        --btn-nav-forsythia-active: #CA8A04;
         --btn-nav-forsythia-border: #C89600;
         --btn-nav-forsythia-border-hover: #B47D00;
         --btn-nav-forsythia-text: #FFFFFF;
         --btn-nav-forsythia-stroke: #111827;
-        --btn-nav-forsythia-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 3px 10px rgba(200, 150, 0, 0.24);
-        --btn-nav-forsythia-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.52), 0 6px 16px rgba(234, 179, 8, 0.38);
-        --btn-nav-forsythia-shadow-active: inset 0 2px 5px rgba(66, 32, 6, 0.28);
+        --btn-nav-forsythia-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+        --btn-nav-forsythia-shadow-hover: 0 4px 10px rgba(15, 23, 42, 0.16);
+        --btn-nav-forsythia-shadow-active: 0 1px 2px rgba(15, 23, 42, 0.18);
 
         /* Tier 2: Secondary Audio (Raycast / Vercel) */
         --btn-audio-violet-bg: linear-gradient(180deg, #F5F3FF 0%, #EDE9FE 100%);
@@ -651,7 +651,7 @@ st.markdown(
         box-shadow: inset 0 2px 5px rgba(6, 78, 59, 0.3) !important;
     }
 
-    /* Primary-Matched Nav Forsythia Yellow (v3-forsythia-outlined-white): ← 이전 / → 다음 전용 키 스코핑 */
+    /* Flat Nav Forsythia Yellow (v4-flat-forsythia-arrow-right): ← 이전 / 다음 → 전용 키 스코핑 */
     .st-key-btn_prev_card div[data-testid="stButton"] > button,
     .st-key-btn_next_card div[data-testid="stButton"] > button {
         width: 100% !important;
@@ -661,8 +661,14 @@ st.markdown(
         font-weight: 700 !important;
         letter-spacing: 0.01em !important;
         white-space: nowrap !important;
+        display: inline-flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 6px !important;
         background: var(--btn-nav-forsythia-bg) !important;
         background-color: #F7C600 !important;
+        background-image: none !important;
         color: var(--btn-nav-forsythia-text) !important;
         border: 1px solid var(--btn-nav-forsythia-border) !important;
         box-shadow: var(--btn-nav-forsythia-shadow) !important;
@@ -681,6 +687,11 @@ st.markdown(
     .st-key-btn_next_card div[data-testid="stButton"] > button p,
     .st-key-btn_prev_card div[data-testid="stButton"] > button span,
     .st-key-btn_next_card div[data-testid="stButton"] > button span {
+        display: inline-flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 6px !important;
         color: #FFFFFF !important;
         font-weight: 700 !important;
         letter-spacing: 0.01em !important;
@@ -706,6 +717,7 @@ st.markdown(
     .st-key-btn_next_card div[data-testid="stButton"] > button:hover:not(:disabled) {
         background: var(--btn-nav-forsythia-hover) !important;
         background-color: #EAB308 !important;
+        background-image: none !important;
         color: #FFFFFF !important;
         border-color: var(--btn-nav-forsythia-border-hover) !important;
         transform: translateY(-1px) !important;
@@ -715,6 +727,7 @@ st.markdown(
     .st-key-btn_next_card div[data-testid="stButton"] > button:active:not(:disabled) {
         background: var(--btn-nav-forsythia-active) !important;
         background-color: #CA8A04 !important;
+        background-image: none !important;
         color: #FFFFFF !important;
         transform: translateY(0) !important;
         box-shadow: var(--btn-nav-forsythia-shadow-active) !important;
@@ -722,8 +735,9 @@ st.markdown(
     .st-key-btn_prev_card div[data-testid="stButton"] > button:disabled,
     .st-key-btn_next_card div[data-testid="stButton"] > button:disabled {
         opacity: 0.52 !important;
-        background: linear-gradient(180deg, #FFF394 0%, #FDE047 100%) !important;
+        background: #FDE047 !important;
         background-color: #FDE047 !important;
+        background-image: none !important;
         color: #FFFFFF !important;
         border: 1px solid #D4A900 !important;
         box-shadow: none !important;
@@ -5087,7 +5101,7 @@ def main():
             st.session_state["show_answer"] = not st.session_state["show_answer"]
             st.rerun()
 
-        # 2행: 탐색 2열 가로 그룹 (노란색 톤): [← 이전] [→ 다음]
+        # 2행: 탐색 2열 가로 그룹 (단색 개나리색): [← 이전] [다음 →]
         col_prev, col_next = st.columns(2)
         with col_prev:
             if st.button("← 이전", key="btn_prev_card", disabled=(history_idx <= 0), use_container_width=True):
@@ -5099,7 +5113,7 @@ def main():
                 save_study_session_to_db(supabase)
                 st.rerun()
         with col_next:
-            if st.button("→ 다음", key="btn_next_card", use_container_width=True):
+            if st.button("다음 →", key="btn_next_card", use_container_width=True):
                 advance_to_next_card(filtered_cards, pick_mode, card["id"], supabase=supabase)
                 st.rerun()
 
