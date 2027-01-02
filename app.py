@@ -40,6 +40,11 @@ st.markdown(
         --btn-height: 46px;
         --btn-transition: all 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
 
+        /* Answer Typography Baseline (정답란 본문 기준 — 접이식 패널 내부 글자 크기 통일) */
+        --answer-font-size: 1.01rem;
+        --answer-line-height: 1.72;
+        --answer-letter-spacing: normal;
+
         /* Tier 1: Primary (Stripe / Linear) */
         --btn-primary-blue-bg: linear-gradient(180deg, #3B82F6 0%, #2563EB 100%);
         --btn-primary-blue-hover: linear-gradient(180deg, #2563EB 0%, #1D4ED8 100%);
@@ -145,6 +150,84 @@ st.markdown(
         font-size: 0.92rem !important;
         padding-top: 0.55rem !important;
         padding-bottom: 0.55rem !important;
+    }
+    /* 접이식 패널(st.expander) 본문 글자 크기를 정답란(.answer-body) 기준으로 통일
+       — 헤더(summary·접기 아이콘), 버튼 계층 스타일, 상태 배너 뱃지는 스코프 분리로 보호 */
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-testid="stMarkdownContainer"] p,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-testid="stMarkdownContainer"] li,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-testid="stMarkdownContainer"] span,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-testid="stCaptionContainer"],
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-testid="stCaptionContainer"] p,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-testid="stWidgetLabel"],
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-testid="stWidgetLabel"] p,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-testid="stWidgetLabel"] label,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-testid="stWidgetLabel"] span,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-testid="stRadio"] label,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-testid="stRadio"] label p,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-testid="stRadio"] label div,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-testid="stCheckbox"] label,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-testid="stCheckbox"] label p,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-testid="stCheckbox"] label span,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-testid="stAlert"] p,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-testid="stAlert"] li,
+    [data-testid="stExpander"] details > div [data-testid="stMarkdownContainer"] p,
+    [data-testid="stExpander"] details > div [data-testid="stMarkdownContainer"] li,
+    [data-testid="stExpander"] details > div [data-testid="stWidgetLabel"] p {
+        font-size: var(--answer-font-size) !important;
+        line-height: var(--answer-line-height) !important;
+        letter-spacing: var(--answer-letter-spacing) !important;
+    }
+    /* 접이식 패널 내부 입력창(textarea/input) 및 셀렉트 텍스트도 정답란 기준 크기로 통일 */
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] textarea {
+        font-size: var(--answer-font-size) !important;
+        line-height: var(--answer-line-height) !important;
+        letter-spacing: var(--answer-letter-spacing) !important;
+    }
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] input,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-baseweb="select"] input,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-baseweb="select"] span,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-baseweb="tag"] span {
+        font-size: var(--answer-font-size) !important;
+        line-height: 1.45 !important;
+        letter-spacing: var(--answer-letter-spacing) !important;
+    }
+    /* 접이식 패널 내부 버튼 및 상태 배너 뱃지는 기존 전용 스타일 보호 */
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] div[data-testid="stButton"] > button,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] div[data-testid="stFormSubmitButton"] > button,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] div[data-testid="stDownloadButton"] > button,
+    [data-testid="stExpander"] details > div div[data-testid="stButton"] > button,
+    [data-testid="stExpander"] details > div div[data-testid="stFormSubmitButton"] > button {
+        font-size: 0.9rem !important;
+        line-height: 1.2 !important;
+        letter-spacing: -0.01em !important;
+    }
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] div[data-testid="stButton"] > button [data-testid="stMarkdownContainer"] p,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] div[data-testid="stButton"] > button p,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] div[data-testid="stButton"] > button span,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] div[data-testid="stFormSubmitButton"] > button [data-testid="stMarkdownContainer"] p,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] div[data-testid="stFormSubmitButton"] > button p,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] div[data-testid="stFormSubmitButton"] > button span,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] div[data-testid="stDownloadButton"] > button [data-testid="stMarkdownContainer"] p,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] div[data-testid="stDownloadButton"] > button p,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] div[data-testid="stDownloadButton"] > button span,
+    [data-testid="stExpander"] details > div div[data-testid="stButton"] > button [data-testid="stMarkdownContainer"] p,
+    [data-testid="stExpander"] details > div div[data-testid="stFormSubmitButton"] > button [data-testid="stMarkdownContainer"] p {
+        font-size: inherit !important;
+        line-height: 1.2 !important;
+        letter-spacing: inherit !important;
+    }
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] .playlist-status-banner .pl-state-text {
+        font-size: 0.84rem !important;
+        line-height: 1.25 !important;
+    }
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] .playlist-status-banner .pl-counter,
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] .playlist-status-banner .pl-segment {
+        font-size: 0.78rem !important;
+        line-height: 1.25 !important;
+    }
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] .playlist-status-banner .pl-meta {
+        font-size: 0.77rem !important;
+        line-height: 1.25 !important;
     }
     /* 상단 지표(점수 · 콤보 · 정답률) 모바일 가로 1줄 3열 고정 바 */
     .metric-grid {
@@ -266,9 +349,10 @@ st.markdown(
         word-break: keep-all;
     }
     .answer-body {
-        font-size: 1.01rem;
+        font-size: var(--answer-font-size);
         font-weight: 400;
-        line-height: 1.72;
+        line-height: var(--answer-line-height);
+        letter-spacing: var(--answer-letter-spacing);
         color: #1E293B;
         word-break: keep-all;
     }
@@ -884,8 +968,22 @@ st.markdown(
         box-shadow: var(--btn-ghost-shadow-hover) !important;
     }
 
+    /* 태블릿(구형 iPad 포함) 정답란·접이식 패널 글자 크기 기준 동기화 */
+    @media (min-width: 768px) and (max-width: 1024px) {
+        :root {
+            --answer-font-size: 1.01rem;
+            --answer-line-height: 1.72;
+            --answer-letter-spacing: normal;
+        }
+    }
+
     /* 모바일(갤럭시 S25+ 등 좁은 화면) 터치 영역(46px)·여백·2열 간격(10px) 마감 */
     @media (max-width: 440px) {
+        :root {
+            --answer-font-size: 1.01rem;
+            --answer-line-height: 1.72;
+            --answer-letter-spacing: normal;
+        }
         .block-container {
             padding-left: 0.78rem;
             padding-right: 0.78rem;
@@ -902,7 +1000,12 @@ st.markdown(
         div[data-testid="stButton"] > button,
         div[data-testid="stFormSubmitButton"] > button,
         div[data-testid="stDownloadButton"] > button,
-        .stDownloadButton > button {
+        .stDownloadButton > button,
+        [data-testid="stExpander"] [data-testid="stExpanderDetails"] div[data-testid="stButton"] > button,
+        [data-testid="stExpander"] [data-testid="stExpanderDetails"] div[data-testid="stFormSubmitButton"] > button,
+        [data-testid="stExpander"] [data-testid="stExpanderDetails"] div[data-testid="stDownloadButton"] > button,
+        [data-testid="stExpander"] details > div div[data-testid="stButton"] > button,
+        [data-testid="stExpander"] details > div div[data-testid="stFormSubmitButton"] > button {
             min-height: 46px !important;
             height: 46px !important;
             padding: 0 8px !important;
